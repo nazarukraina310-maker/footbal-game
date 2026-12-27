@@ -1,0 +1,1258 @@
+<!doctype html>
+<html>
+
+<head>
+  <meta charset=utf8>
+  <meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <style>
+    :root {
+      color-scheme: light;
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px)
+    }
+
+    html {
+      scroll-padding-top: env(safe-area-inset-top, 0px)
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font: 14px -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #fff;
+      color: #000
+    }
+
+    img {
+      max-width: 100%
+    }
+
+    [hidden]:not([hidden=until-found i]) {
+      display: none !important
+    }
+  </style>
+</head>
+
+<body>
+  <title>Футбольний матч</title>
+  <meta name="claude:search"
+    content="Футбольна гра українською: матч 11 на 11 видом згори з офсайдами, фолами, картками, штрафними та пенальті. Псевдо-3D стадіон, головний екран, меню; мови: українська, англійська, угорська. Top-down soccer match game.">
+  <meta name="claude:viewport-fit-sides" content="cover">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #08111d;
+      --panel: #14243b;
+      --fg: #eef4fb;
+      --mute: #9bb0c9;
+      --yellow: #ffd23f;
+      --red: #ff6167;
+      --green: #2e9e58
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--fg);
+      font-family: Inter, system-ui, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none
+    }
+
+    main {
+      max-width: 440px;
+      margin: 0 auto;
+      padding-block: 8px;
+      padding-left: max(16px, env(safe-area-inset-left, 0px));
+      padding-right: max(16px, env(safe-area-inset-right, 0px))
+    }
+
+    .board {
+      background: var(--panel);
+      border-radius: 10px;
+      padding: 6px 8px;
+      display: grid;
+      grid-template-columns: 36px 1fr auto 1fr;
+      gap: 2px 8px;
+      align-items: center;
+      text-align: center;
+      font-weight: 700
+    }
+
+    #pause {
+      grid-row: span 2;
+      padding: 8px 0;
+      background: #ffffff18;
+      color: var(--fg)
+    }
+
+    .y {
+      color: var(--yellow);
+      text-align: left
+    }
+
+    .r {
+      color: var(--red);
+      text-align: right
+    }
+
+    #score {
+      font-size: 24px;
+      font-variant-numeric: tabular-nums
+    }
+
+    #clock {
+      grid-column: 2/-1;
+      color: var(--mute);
+      font-weight: 500;
+      font-size: 13px
+    }
+
+    .pitch {
+      margin: 6px auto 0;
+      width: 100%
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: calc(100vh - 272px);
+      min-height: 320px;
+      object-fit: contain;
+      border-radius: 10px
+    }
+
+    #hint {
+      margin: 4px 0;
+      min-height: 2.6em;
+      text-align: center;
+      font-size: 13px;
+      line-height: 1.3;
+      color: var(--mute)
+    }
+
+    .pad {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px
+    }
+
+    .stick {
+      width: 124px;
+      height: 124px;
+      flex: none;
+      border-radius: 50%;
+      background: var(--panel);
+      border: 2px solid #ffffff30;
+      position: relative;
+      touch-action: none
+    }
+
+    .knob {
+      position: absolute;
+      left: 31%;
+      top: 31%;
+      width: 38%;
+      height: 38%;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #fff, #8ea4c0)
+    }
+
+    .acts {
+      display: grid;
+      grid-template-columns: 72px 96px;
+      gap: 8px
+    }
+
+    .acts button {
+      height: 58px;
+      border-radius: 30px;
+      padding: 0 4px;
+      font-size: 14px;
+      background: var(--panel);
+      color: var(--fg);
+      border: 2px solid #ffffff30
+    }
+
+    .acts .b {
+      font-size: 13px;
+      grid-row: span 2;
+      height: 124px;
+      border-radius: 40px;
+      background: var(--yellow);
+      color: #0b1624;
+      border: 0
+    }
+
+    button {
+      font: inherit;
+      font-weight: 700;
+      border: 0;
+      border-radius: 12px;
+      cursor: pointer;
+      background: var(--yellow);
+      color: #0b1624;
+      padding: 13px 22px;
+      touch-action: none
+    }
+
+    button:focus-visible {
+      outline: 3px solid #fff;
+      outline-offset: 2px
+    }
+
+    .screen {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      align-items: center;
+      justify-content: safe center;
+      text-align: center;
+      padding: calc(env(safe-area-inset-top, 0px) + 20px) max(16px, env(safe-area-inset-right, 0px)) 20px max(16px, env(safe-area-inset-left, 0px));
+      background: #06101cf0
+    }
+
+    #home {
+      background: linear-gradient(#06101c99, #06101ce6), repeating-linear-gradient(90deg, #1e7440 0 44px, #248a4b 44px 88px)
+    }
+
+    .screen h1 {
+      margin: 0;
+      font-size: 30px
+    }
+
+    .screen p {
+      margin: 0;
+      line-height: 1.55;
+      max-width: 34ch
+    }
+
+    .screen button {
+      width: min(100%, 260px);
+      touch-action: manipulation
+    }
+
+    .screen .alt {
+      background: var(--panel);
+      color: var(--fg)
+    }
+
+    .seg {
+      display: flex;
+      gap: 6px;
+      width: min(100%, 300px)
+    }
+
+    .seg button {
+      flex: 1;
+      width: auto;
+      min-width: 0;
+      padding: 10px 4px;
+      background: var(--panel);
+      color: var(--fg);
+      font-size: 13px
+    }
+
+    .seg button[aria-pressed=true] {
+      background: var(--yellow);
+      color: #0b1624
+    }
+
+    .ball {
+      width: 92px;
+      height: 92px
+    }
+
+    form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      align-items: center;
+      width: min(100%, 260px)
+    }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      width: 100%;
+      text-align: left;
+      color: var(--mute)
+    }
+
+    input {
+      font: inherit;
+      font-size: 17px;
+      width: 100%;
+      box-sizing: border-box;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid #ffffff50;
+      background: var(--panel);
+      color: var(--fg);
+      user-select: text;
+      -webkit-user-select: text
+    }
+
+    .card {
+      width: min(100%, 340px);
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      background: #101f34;
+      border: 1px solid #ffffff1f;
+      border-radius: 22px;
+      padding: 26px 22px;
+      box-shadow: 0 18px 50px #0008
+    }
+
+    .logo {
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 40px;
+      background: linear-gradient(135deg, #4cc3ff, #2563eb)
+    }
+
+    .card h1 {
+      font-size: 23px
+    }
+
+    .card #lsub {
+      color: var(--mute);
+      font-size: 13px
+    }
+
+    .card form,
+    .card button {
+      width: 100%
+    }
+
+    #lgo {
+      background: #2f80ed;
+      color: #fff
+    }
+
+    #lnew {
+      background: none;
+      color: #6bb6ff;
+      padding: 6px
+    }
+
+    input::placeholder {
+      color: #7f93b0;
+      opacity: 1
+    }
+
+    #lerr,
+    #perr {
+      color: var(--red);
+      min-height: 1.4em;
+      margin: 0
+    }
+
+    #perr {
+      color: var(--fg)
+    }
+
+    .p2 {
+      display: none
+    }
+
+    body.duo .p2 {
+      display: flex;
+      margin-bottom: 6px
+    }
+
+    body.duo .pad .stick {
+      width: 96px;
+      height: 96px
+    }
+
+    body.duo .acts button {
+      height: 44px
+    }
+
+    body.duo .acts .b {
+      height: 96px
+    }
+
+    body.duo .p2 .b {
+      background: var(--red)
+    }
+
+    body.duo canvas {
+      height: calc(100vh - 342px);
+      min-height: 240px
+    }
+
+    body.duo #hint {
+      min-height: 1.4em
+    }
+
+    .who {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0
+    }
+
+    .who.r {
+      justify-content: flex-end
+    }
+
+    .who b {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0
+    }
+
+    .face {
+      width: 26px;
+      height: 26px;
+      flex: none;
+      border-radius: 50%;
+      background: #2f80ed;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      font-style: normal;
+      font-size: 16px
+    }
+
+    .face img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover
+    }
+
+    .face.big {
+      width: 96px;
+      height: 96px;
+      font-size: 52px
+    }
+
+    .avatars {
+      display: grid;
+      grid-template-columns: repeat(4, 52px);
+      gap: 8px
+    }
+
+    .screen .avatars button {
+      width: 52px;
+      height: 52px;
+      padding: 0;
+      font-size: 26px;
+      background: var(--panel)
+    }
+
+    .screen .avatars button[aria-pressed=true] {
+      outline: 3px solid var(--yellow)
+    }
+
+    .file {
+      width: min(100%, 260px)
+    }
+
+    .file input {
+      font-size: 13px
+    }
+
+    #profile {
+      justify-content: flex-start
+    }
+
+    #profile>* {
+      flex: none
+    }
+
+    h2 {
+      font-size: 17px;
+      margin: 0 0 8px
+    }
+
+    #usname {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0
+    }
+
+    .keys {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 10px 14px;
+      align-items: center;
+      text-align: left;
+      margin: 0;
+      width: min(100%, 340px)
+    }
+
+    .keys dt {
+      text-align: right
+    }
+
+    .keys dd {
+      margin: 0
+    }
+
+    kbd {
+      display: inline-block;
+      font: 700 13px Inter, system-ui, sans-serif;
+      background: var(--panel);
+      border: 1px solid #ffffff50;
+      border-bottom-width: 3px;
+      border-radius: 6px;
+      padding: 4px 9px;
+      max-width: 130px
+    }
+  </style>
+  <main>
+    <div class="pad p2">
+      <div class="stick" id="stick2">
+        <div class="knob" id="knob2"></div>
+      </div>
+      <div class="acts"><button class="a" id="a2"></button><button class="b" id="b2"></button><button class="s" id="s2"
+          data-t="sprint"></button></div>
+    </div>
+    <div class="board"><button id="pause" aria-label="Menu">☰</button><span class="y who"><i class="face"
+          id="face0"></i><b id="usname"></b></span><span id="score">0 : 0</span><span class="r who"><b
+          id="themname"></b><i class="face" id="face1" hidden></i></span><span id="clock"></span></div>
+    <div class="pitch"><canvas id="c" width="720" height="1080"></canvas></div>
+    <p id="hint" aria-live="polite"></p>
+    <div class="pad p1">
+      <div class="stick" id="stick">
+        <div class="knob" id="knob"></div>
+      </div>
+      <div class="acts"><button class="a" id="a"></button><button class="b" id="b"></button><button class="s" id="s"
+          data-t="sprint"></button></div>
+    </div>
+  </main>
+  <section class="screen" id="welcome">
+    <div class="card">
+      <div class="logo" aria-hidden="true">⚽</div>
+      <h1 id="wtitle"></h1>
+      <button id="wreg" data-t="register"></button>
+      <button id="wlog" class="alt" data-t="enter"></button>
+      <button id="wback" class="alt" data-t="back"></button>
+      <div class="seg" id="wlangs"><button data-v="uk">Українська</button><button data-v="en">English</button><button
+          data-v="hu">Magyar</button></div>
+    </div>
+  </section>
+  <section class="screen" id="login" hidden>
+    <div class="card">
+      <div class="logo" aria-hidden="true">⚽</div>
+      <h1 id="ltitle"></h1>
+      <p id="lsub"></p>
+      <form id="lform" novalidate>
+        <label id="nickrow"><input data-p="nick" id="nick" maxlength="12" autocomplete="off"
+            autocapitalize="off"></label>
+        <label><input data-p="code" id="code" type="password" maxlength="12" autocomplete="off"></label>
+        <p id="lerr" role="alert"></p>
+        <button id="lgo" type="submit"></button>
+      </form>
+      <button id="lback" class="alt" type="button" data-t="back"></button>
+    </div>
+  </section>
+  <section class="screen" id="home" hidden>
+
+    <div class="face big" id="bigface"></div>
+    <h1 data-t="title"></h1>
+    <p id="hello"></p>
+    <button id="play" data-t="play"></button>
+    <button id="duobtn" data-t="two"></button>
+    <button id="profilebtn" class="alt" data-t="profile"></button>
+    <button id="menubtn" class="alt" data-t="menu"></button>
+    <button id="logout" class="alt" data-t="logout"></button>
+  </section>
+  <section class="screen" id="profile" hidden>
+    <h1 data-t="profile"></h1>
+    <div class="face big" id="pface"></div>
+    <div class="avatars" id="avatars"></div>
+    <label class="file"><span data-t="photo"></span><input id="photo" type="file" accept="image/*"></label>
+    <form id="pform" novalidate>
+      <label><span data-t="nick"></span><input id="pnick" maxlength="12" autocomplete="off"></label>
+      <label><span data-t="number"></span><input id="pnum" type="number" min="1" max="99"></label>
+      <label><span data-t="club"></span><input id="pclub" maxlength="20" autocomplete="off"></label>
+      <label><span data-t="about"></span><input id="pabout" maxlength="60" autocomplete="off"></label>
+      <label><span data-t="newpass"></span><input id="ppass" type="password" maxlength="12" autocomplete="off"></label>
+      <p id="perr" role="status"></p>
+      <button type="submit" data-t="save"></button>
+    </form>
+    <p id="stats"></p>
+    <button id="pback" class="alt" data-t="back"></button>
+    <button id="del" class="alt"></button>
+  </section>
+  <section class="screen" id="keys" hidden>
+    <h1 data-t="keysT"></h1>
+    <div id="solokeys">
+      <dl class="keys">
+        <dt><kbd>W A S D / ← ↑ ↓ →</kbd></dt>
+        <dd data-t="k_run"></dd>
+        <dt><kbd>Space</kbd></dt>
+        <dd data-t="k_shoot"></dd>
+        <dt><kbd>E</kbd></dt>
+        <dd data-t="k_pass"></dd>
+        <dt><kbd>Shift</kbd></dt>
+        <dd data-t="sprint"></dd>
+        <dt><kbd>Esc</kbd></dt>
+        <dd data-t="pausedT"></dd>
+      </dl>
+    </div>
+    <div id="duokeys" hidden>
+      <h2 class="y" data-t="p1"></h2>
+      <dl class="keys">
+        <dt><kbd>W A S D</kbd></dt>
+        <dd data-t="k_run"></dd>
+        <dt><kbd>Space</kbd></dt>
+        <dd data-t="k_shoot"></dd>
+        <dt><kbd>E</kbd></dt>
+        <dd data-t="k_pass"></dd>
+        <dt><kbd>Left Shift</kbd></dt>
+        <dd data-t="sprint"></dd>
+      </dl>
+      <h2 class="r" data-t="p2"></h2>
+      <dl class="keys">
+        <dt><kbd>← ↑ ↓ →</kbd></dt>
+        <dd data-t="k_run"></dd>
+        <dt><kbd>Enter</kbd></dt>
+        <dd data-t="k_shoot"></dd>
+        <dt><kbd>/</kbd></dt>
+        <dd data-t="k_pass"></dd>
+        <dt><kbd>Right Shift</kbd></dt>
+        <dd data-t="sprint"></dd>
+      </dl>
+    </div>
+    <p data-t="touch"></p>
+    <button id="kgo" data-t="start"></button>
+    <button id="kback" class="alt" data-t="back"></button>
+  </section>
+  <section class="screen" id="menu" hidden>
+    <h1 data-t="menu"></h1>
+    <p data-t="lang"></p>
+    <div class="seg" id="langs"><button data-v="uk">Українська</button><button data-v="en">English</button><button
+        data-v="hu">Magyar</button></div>
+    <p data-t="length"></p>
+    <div class="seg" id="lens"><button data-v="60">1</button><button data-v="120">2</button><button
+        data-v="180">3</button></div>
+    <p data-t="help"></p>
+    <button id="back" data-t="back"></button>
+  </section>
+  <section class="screen" id="over" hidden>
+    <h1 id="title"></h1>
+    <p id="text"></p>
+    <button id="go"></button>
+    <button id="quit" class="alt" data-t="home"></button>
+  </section>
+  <script>
+    const cv = document.getElementById('c'), c = cv.getContext('2d'); c.scale(2, 2);
+    const $ = i => document.getElementById(i);
+    const W = 360, H = 540, L = 18, R = 342, T = 24, B = 516, GL = 130, GR = 230, GAP = 44;
+    let HALF = 120, MIN = HALF / 45;
+    let stick = [null, null], sprintBtn = [false, false], charge = [null, null], subs = '', lang = 'en';
+    const TEXT = {
+      uk: {
+        regT: 'Придумай нік і пароль', logT: 'З поверненням!', nick: 'Нік', code: 'Пароль', create: 'Створити', enter: 'Увійти', newp: 'Новий профіль (стерти старий)', short: 'Нік: щонайменше 2 символи. Пароль: щонайменше 4.', wrong: 'Неправильний пароль.', note: 'Не використовуй свій справжній пароль: це лише вхід у гру.', hi: 'Привіт', confirm: 'Натисни ще раз, щоб стерти профіль', keysT: 'Керування на комп’ютері', k_run: 'Бігти', k_shoot: 'Удар (тримай довше — сильніше), без м’яча підкат', k_pass: 'Пас, без м’яча змінити гравця', touch: 'На телефоні: джойстик і кнопки під полем.', start: 'Почати матч', title: 'Футбольний матч', play: 'Грати', menu: 'Меню', back: 'Назад', home: 'Головний екран', resume: 'Продовжити', pausedT: 'Пауза', lang: 'Мова', length: 'Тривалість тайму, хв (з наступного матчу)',
+        help: 'Джойстик ліворуч: біг. «Пас», «Удар» (тримай довше, щоб бити сильніше), «Біг» для прискорення. Без м’яча: «Гравець» і «Підкат». Клавіатура: WASD або стрілки, пробіл, E, Shift.',
+        us: 'Жовті (ти)', them: 'Червоні', half1: '1-й тайм', half2: '2-й тайм', pass: 'Пас', shoot: 'Удар', tackle: 'Підкат', sw: 'Гравець', sprint: 'Біг', throw: 'Кинути', cross: 'Навіс',
+        offside: 'Офсайд!', foul: 'Фол!', yellow: 'Жовта картка', red: 'Вилучення!', hand: 'Гра рукою!', pen: 'Пенальті!', corner: 'Кутовий', goalkick: 'Від воріт', throwin: 'Аут', goal: 'ГОЛ!', save: 'Сейв!', post: 'Штанга!',
+        h_kickoff: 'Твій початковий удар.', h_throw: 'Твій аут: вибери напрямок і кидай.', h_corner: 'Твій кутовий.', h_goalkick: 'Твій удар від воріт.', h_direct: 'Твій штрафний. Напрямок задає кут удару.', h_indirect: 'Твій вільний удар. Одразу забити не можна.', h_penalty: 'Пенальті: тримай ліворуч або праворуч і бий.', h_dive: 'Пенальті у твої ворота: тримай напрямок стрибка воротаря.',
+        brk: 'Перерва', win: 'Перемога!', lose: 'Поразка', draw: 'Нічия', score: 'Рахунок', subs: 'Твої заміни', ends: 'Команди міняються воротами.', second: 'Другий тайм', again: 'Новий матч', poss: 'Володіння', shots: 'Удари', corners: 'Кутові', offsides: 'Офсайди', fouls: 'Фоли', yellows: 'Жовті картки', reds: 'Вилучення',
+        register: 'Зареєструватись', enter: 'Увійти', regT: 'Реєстрація', two: 'Гра вдвох', p2t: 'Гравець 2', profile: 'Мій профіль', logout: 'Вийти', photo: 'Своє фото', number: 'Номер на футболці', club: 'Улюблений клуб', about: 'Про себе', newpass: 'Новий пароль (необов’язково)', save: 'Зберегти', saved: 'Збережено.', nosave: 'Браузер не дав зберегти.', del: 'Видалити акаунт', confirm: 'Натисни ще раз, щоб видалити', games: 'Матчі', wins: 'Перемоги', goals: 'Голи', taken: 'Цей нік уже зайнятий.', nouser: 'Такого акаунта немає.', same: 'Другий гравець має увійти в інший акаунт.', badimg: 'Це фото не відкрилось.', pwins: 'переміг!', p1: 'Гравець 1 (жовті)', p2: 'Гравець 2 (червоні)'
+      },
+      en: {
+        regT: 'Create your account', logT: 'Welcome back!', nick: 'Nickname', code: 'Password', create: 'Create', enter: 'Log in', newp: 'New profile (erase the old one)', short: 'Nickname: at least 2 characters. Password: at least 4.', wrong: 'Wrong password.', note: 'Do not use a real password: this only unlocks the game.', hi: 'Hi', confirm: 'Tap again to erase the profile', keysT: 'Computer controls', k_run: 'Run', k_shoot: 'Shoot (hold for more power); tackle without the ball', k_pass: 'Pass; switch player without the ball', touch: 'On a phone: use the stick and buttons under the pitch.', start: 'Start match', title: 'Football match', play: 'Play', menu: 'Menu', back: 'Back', home: 'Main screen', resume: 'Resume', pausedT: 'Paused', lang: 'Language', length: 'Half length, min (from the next match)',
+        help: 'Left stick: run. Pass, Shoot (hold longer for more power), Sprint. Without the ball: Player and Tackle. Keyboard: WASD or arrows, Space, E, Shift.',
+        us: 'Yellows (you)', them: 'Reds', half1: '1st half', half2: '2nd half', pass: 'Pass', shoot: 'Shoot', tackle: 'Tackle', sw: 'Player', sprint: 'Sprint', throw: 'Throw', cross: 'Cross',
+        offside: 'Offside!', foul: 'Foul!', yellow: 'Yellow card', red: 'Sent off!', hand: 'Handball!', pen: 'Penalty!', corner: 'Corner', goalkick: 'Goal kick', throwin: 'Throw-in', goal: 'GOAL!', save: 'Save!', post: 'Off the post!',
+        h_kickoff: 'Your kick-off.', h_throw: 'Your throw-in: aim and throw.', h_corner: 'Your corner.', h_goalkick: 'Your goal kick.', h_direct: 'Your free kick. Direction sets the side of the shot.', h_indirect: 'Your indirect free kick. No direct goal.', h_penalty: 'Penalty: hold left or right and shoot.', h_dive: 'Penalty against you: hold the side your keeper should dive.',
+        brk: 'Half time', win: 'You win!', lose: 'You lose', draw: 'Draw', score: 'Score', subs: 'Your substitutions', ends: 'Teams change ends.', second: 'Second half', again: 'New match', poss: 'Possession', shots: 'Shots', corners: 'Corners', offsides: 'Offsides', fouls: 'Fouls', yellows: 'Yellow cards', reds: 'Red cards',
+        register: 'Register', enter: 'Log in', regT: 'Register', two: 'Two players', p2t: 'Player 2', profile: 'My profile', logout: 'Log out', photo: 'Your photo', number: 'Shirt number', club: 'Favourite club', about: 'About me', newpass: 'New password (optional)', save: 'Save', saved: 'Saved.', nosave: 'The browser could not save this.', del: 'Delete account', confirm: 'Tap again to delete', games: 'Matches', wins: 'Wins', goals: 'Goals', taken: 'This nickname is taken.', nouser: 'No such account.', same: 'Player 2 must use a different account.', badimg: 'That photo could not be opened.', pwins: 'wins!', p1: 'Player 1 (yellows)', p2: 'Player 2 (reds)'
+      },
+      hu: {
+        regT: 'Találj ki becenevet és jelszót', logT: 'Üdv újra!', nick: 'Becenév', code: 'Jelszó', create: 'Létrehozás', enter: 'Belépés', newp: 'Új profil (a régi törlése)', short: 'Becenév: legalább 2 karakter. Jelszó: legalább 4.', wrong: 'Hibás jelszó.', note: 'Ne használd a valódi jelszavad: ez csak a játékhoz való belépés.', hi: 'Szia', confirm: 'Koppints újra a profil törléséhez', keysT: 'Irányítás számítógépen', k_run: 'Futás', k_shoot: 'Lövés (tartsd az erősebbhez), labda nélkül becsúszás', k_pass: 'Passz, labda nélkül játékosváltás', touch: 'Telefonon: a kar és a gombok a pálya alatt.', start: 'Meccs indítása', title: 'Focimeccs', play: 'Játék', menu: 'Menü', back: 'Vissza', home: 'Főképernyő', resume: 'Folytatás', pausedT: 'Szünet', lang: 'Nyelv', length: 'Félidő hossza, perc (a következő meccstől)',
+        help: 'Bal oldali kar: futás. Passz, Lövés (tartsd tovább az erősebb lövéshez), Sprint. Labda nélkül: Játékos és Becsúszás. Billentyűzet: WASD vagy nyilak, Szóköz, E, Shift.',
+        us: 'Sárgák (te)', them: 'Pirosak', half1: '1. félidő', half2: '2. félidő', pass: 'Passz', shoot: 'Lövés', tackle: 'Becsúszás', sw: 'Játékos', sprint: 'Sprint', throw: 'Bedobás', cross: 'Beadás',
+        offside: 'Les!', foul: 'Szabálytalanság!', yellow: 'Sárga lap', red: 'Kiállítás!', hand: 'Kezezés!', pen: 'Tizenegyes!', corner: 'Szöglet', goalkick: 'Kirúgás', throwin: 'Partdobás', goal: 'GÓL!', save: 'Védés!', post: 'Kapufa!',
+        h_kickoff: 'A te kezdőrúgásod.', h_throw: 'A te bedobásod: célozz és dobd be.', h_corner: 'A te szögleted.', h_goalkick: 'A te kirúgásod.', h_direct: 'A te szabadrúgásod. Az irány adja a lövés oldalát.', h_indirect: 'Közvetett szabadrúgás. Közvetlenül nem lehet gólt lőni.', h_penalty: 'Tizenegyes: tartsd balra vagy jobbra, és lőj.', h_dive: 'Tizenegyes ellened: tartsd az irányt, amerre a kapus vetődjön.',
+        brk: 'Félidő', win: 'Győzelem!', lose: 'Vereség', draw: 'Döntetlen', score: 'Állás', subs: 'A cseréid', ends: 'A csapatok térfelet cserélnek.', second: 'Második félidő', again: 'Új meccs', poss: 'Labdabirtoklás', shots: 'Lövések', corners: 'Szögletek', offsides: 'Lesek', fouls: 'Szabálytalanságok', yellows: 'Sárga lapok', reds: 'Piros lapok',
+        register: 'Regisztráció', enter: 'Belépés', regT: 'Regisztráció', two: 'Kétjátékos mód', p2t: '2. játékos', profile: 'Profilom', logout: 'Kilépés', photo: 'Saját fotó', number: 'Mezszám', club: 'Kedvenc klub', about: 'Magamról', newpass: 'Új jelszó (nem kötelező)', save: 'Mentés', saved: 'Elmentve.', nosave: 'A böngésző nem tudta elmenteni.', del: 'Fiók törlése', confirm: 'Koppints újra a törléshez', games: 'Meccsek', wins: 'Győzelmek', goals: 'Gólok', taken: 'Ez a becenév foglalt.', nouser: 'Nincs ilyen fiók.', same: 'A 2. játékos másik fiókkal lépjen be.', badimg: 'A fotót nem sikerült megnyitni.', pwins: 'győzött!', p1: '1. játékos (sárgák)', p2: '2. játékos (pirosak)'
+      }
+    };
+    const tr = k => TEXT[lang][k];
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a);
+    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    /* 4-4-2 for a team attacking up: x, y as pitch fractions */
+    const FORM = [[.5, .96], [.15, .77], [.38, .8], [.62, .8], [.85, .77], [.15, .55], [.38, .58], [.62, .58], [.85, .55], [.38, .38], [.62, .38]];
+    const human = t => t === 0 || duo, isMe = p => human(p.t) && me[p.t] === p;
+    let players, ball, score, st, half, time, added, state = 'start', me = [null, null], duo = false, freeze = 0, set = null, msg = '', msgT = 0, card = null, last = 0, joy = null;
+    const keys = {};
+    /* direction of attack: teams change ends at half time */
+    const dir = t => (t === 0 ? -1 : 1) * (half === 1 ? 1 : -1);
+    const ownY = t => dir(t) > 0 ? T : B, oppY = t => dir(t) > 0 ? B : T;
+    const prog = (t, y) => dir(t) > 0 ? y - T : B - y;
+    const on = () => players.filter(p => !p.off);
+    const team = t => players.filter(p => p.t === t && !p.off);
+    const near = (list, pt) => list.slice().sort((a, b) => dist(a, pt) - dist(b, pt));
+    const inArea = (t, x, y) => x > 85 && x < 275 && Math.abs(y - ownY(t)) < 78;
+    function spot(p, hf) {
+      const f = FORM[p.i], up = dir(p.t) < 0; let fy = hf ? Math.max(f[1], .53) : f[1];
+      return {x: L + (up ? f[0] : 1 - f[0]) * (R - L), y: T + (up ? fy : 1 - fy) * (B - T)}
+    }
+    function newMatch() {
+      score = [0, 0]; st = {shots: [0, 0], poss: [0, 0], fouls: [0, 0], yellow: [0, 0], red: [0, 0], corner: [0, 0], offside: [0, 0]};
+      half = 1; time = 0; added = 0; card = null; msgT = 0; players = [];
+      for (let t = 0; t < 2; t++)for (let i = 0; i < 11; i++)players.push({t, i, n: i + 1, x: 0, y: 0, dx: 0, dy: 1, cool: 0, lunge: 0, slide: 0, sta: 1, yc: 0, off: false, run: 0, hold: 0});
+      kickoff(0); board()
+    }
+    function newBall(x, y) {return {x, y, vx: 0, vy: 0, z: 0, vz: 0, owner: null, last: 0, safe: 0, off: null, noGoal: false, taker: null, passed: null, feet: false}}
+    function kickoff(t) {
+      for (const p of players) {
+        const s = spot(p, true); p.x = s.x; p.y = s.y; p.dx = 0; p.dy = dir(p.t); p.lunge = p.slide = p.cool = p.hold = 0;
+        if (p.t !== t && Math.hypot(p.x - W / 2, p.y - H / 2) < GAP + 4) p.y = H / 2 - dir(p.t) * (GAP + 6)
+      }
+      const l = team(t).filter(p => p.i), k = l[l.length - 1]; k.x = W / 2; k.y = H / 2 - dir(t) * 9;
+      ball = newBall(W / 2, H / 2); ball.owner = k; ball.last = t; set = {t, p: k, type: 'kickoff', wait: 0}; me = [0, 1].map(i => t === i ? k : near(team(i).filter(p => p.i), ball)[0]); freeze = .6
+    }
+    function board() {
+      $('score').textContent = score[0] + ' : ' + score[1];
+      const base = (half - 1) * 45, m = time / MIN;
+      $('clock').textContent = `${tr('half' + half)}, ${m <= 45 ? Math.floor(base + m) + '′' : (base + 45) + '+' + Math.min(Math.ceil(m - 45), Math.ceil(added)) + '′'}`
+    }
+    function flash(s, t = 1.8) {msg = s; msgT = t}
+    /* ---------- ball control ---------- */
+    function give(p) {ball.owner = p; ball.last = p.t; ball.vx = ball.vy = ball.vz = ball.z = 0; ball.off = null; me[p.t] = p}
+    function touch(q) {if (ball.taker && ball.taker !== q) {ball.taker = null; ball.noGoal = false} }
+    function receive(q) {
+      if (ball.off && ball.off.has(q)) {st.offside[q.t]++; added += .3; return setPiece('indirect', 1 - q.t, q.x, q.y, 'offside')}
+      touch(q);
+      /* a keeper may not pick up a team-mate's pass, so he plays it with his feet */
+      ball.feet = q.i === 0 && ball.passed === q.t; give(q); ball.safe = .3
+    }
+    function offsideSet(p) {
+      const opp = team(1 - p.t).map(q => prog(p.t, q.y)).sort((a, b) => b - a), line = Math.max(opp[1] || 0, prog(p.t, ball.y), (B - T) / 2);
+      return new Set(team(p.t).filter(q => q !== p && prog(p.t, q.y) > line + 4))
+    }
+    function kick(p, tx, ty, speed, vz, type) {
+      let dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy) || 1;
+      const s = set && set.p === p ? set.type : null;
+      const off = ['throw', 'corner', 'goalkick'].includes(s) ? null : offsideSet(p);
+      ball.owner = null; ball.safe = 0; ball.last = p.t; ball.x = p.x + dx / d * 11; ball.y = p.y + dy / d * 11; ball.z = s === 'throw' ? 14 : 0;
+      ball.vx = dx / d * speed; ball.vy = dy / d * speed; ball.vz = vz; ball.off = off; ball.passed = type === 'pass' && s !== 'throw' ? p.t : s === 'throw' ? p.t : null; ball.feet = false; p.cool = .4;
+      if (s) {ball.taker = p; ball.noGoal = s === 'throw' || s === 'indirect'; set = null} else if (ball.taker !== p) {ball.taker = null; ball.noGoal = false}
+    }
+    function pass(p, vx, vy) {
+      let best, bs = -1e9; const off = offsideSet(p), human = isMe(p), max = set && set.type === 'throw' ? 130 : 280;
+      for (const q of team(p.t)) {
+        if (q === p) continue; const d = dist(p, q); if (d < 25 || d > max || q.i === 0 && !human) continue;
+        const cos = ((q.x - p.x) * vx + (q.y - p.y) * vy) / d, fwd = prog(p.t, q.y) - prog(p.t, p.y), open = Math.min(...team(1 - p.t).map(o => dist(o, q)));
+        let s = (human ? cos * 200 : fwd) + Math.min(open, 60) * 1.5 - d * .25; if (off.has(q) && Math.random() < (human ? 0 : .6)) s -= 300;
+        if (s > bs) {bs = s; best = q}
+      }
+      if (!best) best = near(team(p.t).filter(q => q !== p), p)[0]; const d = dist(p, best), high = d > 150 || set && (set.type === 'corner' || set.type === 'throw');
+      const tx = best.x + best.dx * 10, ty = best.y + best.dy * 10;
+      kick(p, tx, ty, high ? d * .95 + 60 : d * 1.1 + 110, high ? clamp(d * .55, 50, 130) : 0, 'pass'); me[p.t] = best
+    }
+    function shoot(p, aim, pw) {
+      const gy = oppY(p.t) + dir(p.t) * 8, d = Math.abs(p.y - gy), err = d * (p.t ? .28 : .32) * (1.4 - .4 * p.sta);
+      const tx = (aim < -.3 ? GL + 14 : aim > .3 ? GR - 14 : rnd(GL + 14, GR - 14)) + rnd(-err, err);
+      st.shots[p.t]++; kick(p, tx, gy, pw === undefined ? 440 : 330 + 190 * pw, pw === undefined ? rnd(0, d * .5) : pw * pw * d * .62 + rnd(0, 8), 'shot')
+    }
+    function penalty(p, aim) {
+      const k = team(1 - p.t).find(q => q.i === 0);
+      if (k) {
+        const v = human(k.t) ? input(k.t) : null; let side = human(k.t) ? (v ? Math.sign(Math.round(v.x * 1.4)) : 0) : [-1, 0, 1][Math.random() * 3 | 0];
+        k.dive = {x: W / 2 + side * 34, y: k.y}
+      }
+      const tx = (aim < -.3 ? GL + 13 : aim > .3 ? GR - 13 : W / 2 + rnd(-10, 10)) + rnd(-13, 13);
+      st.shots[p.t]++; kick(p, tx, oppY(p.t) + dir(p.t) * 8, 400, rnd(0, 45), 'shot')
+    }
+    /* ---------- set pieces ---------- */
+    function setPiece(type, t, x, y, label) {
+      x = clamp(x, L + 2, R - 2); y = clamp(y, T + 2, B - 2);
+      const d = dir(t);
+      if (type === 'penalty') {x = W / 2; y = oppY(t) - d * 52}
+      const pool = team(t).filter(p => type === 'goalkick' ? p.i === 0 : p.i > 0);
+      const taker = type === 'penalty' ? pool[pool.length - 1] : near(pool, {x, y})[0];
+      ball = newBall(x, y); ball.owner = taker; ball.last = t; set = {t, p: taker, type, wait: 0}; freeze = .9; flash(label);
+      for (const p of on()) {
+        p.lunge = p.slide = 0; p.cool = 0; p.dive = null; if (p === taker) continue;
+        const s = spot(p, false), shift = (y - H / 2) * .55;
+        p.x = p.i ? s.x + (x - W / 2) * .2 : W / 2 + (x - W / 2) * .2; p.y = p.i ? clamp(s.y + shift, T + 34, B - 34) : ownY(p.t) + dir(p.t) * 14
+      }
+      taker.x = x; taker.y = y; taker.dx = 0; taker.dy = d; if (type === 'throw') {taker.dx = x < W / 2 ? 1 : -1; taker.dy = 0}
+      if (type === 'corner') for (const p of on()) if (p !== taker && p.i && (p.t === t ? p.i > 5 || p.i < 4 : p.i < 8)) {p.x = rnd(100, 260); p.y = oppY(t) - d * rnd(16, 70)}
+      for (const p of on()) {
+        if (p === taker) continue;
+        if (type === 'penalty') {if (p.i === 0 && p.t !== t) {p.x = W / 2; p.y = oppY(t) - d * 2} else if (Math.abs(p.y - oppY(t)) < 104) {p.y = oppY(t) - d * rnd(108, 135)} continue}
+        if (p.t === t) continue;
+        if (type === 'goalkick' && inArea(t, p.x, p.y)) p.y = ownY(t) + d * rnd(86, 120);
+        const gap = type === 'throw' ? 16 : GAP, r = dist(p, taker);
+        if (r < gap) {
+          const a = r > 1 ? Math.atan2(p.y - y, p.x - x) : Math.atan2(H / 2 - y, W / 2 - x); p.x = x + Math.cos(a) * gap; p.y = y + Math.sin(a) * gap;
+          if (p.x < L || p.x > R || p.y < T || p.y > B) {const b = Math.atan2(H / 2 - y, W / 2 - x) + rnd(-.7, .7); p.x = x + Math.cos(b) * gap; p.y = y + Math.sin(b) * gap}
+        }
+      }
+      if (type === 'direct' && prog(t, y) > B - T - 150) {
+        const gy = oppY(t), a = Math.atan2(gy - y, W / 2 - x);
+        near(team(1 - t).filter(p => p.i), {x, y}).slice(0, 3).forEach((p, k) => {p.x = x + Math.cos(a) * GAP - Math.sin(a) * (k - 1) * 13; p.y = y + Math.sin(a) * GAP + Math.cos(a) * (k - 1) * 13})
+      }
+      me = [0, 1].map(i => i === t ? taker : near(team(i).filter(p => p.i || type === 'penalty'), ball)[0])
+    }
+    function takeAI() {
+      const p = set.p, ty = set.type, dy = Math.abs(p.y - oppY(p.t));
+      if (ty === 'penalty') return penalty(p, [-1, 0, 1][Math.random() * 3 | 0]);
+      if (ty === 'direct' && dy < 130) return shoot(p, Math.random() < .5 ? -1 : 1);
+      if (ty === 'corner') return kick(p, rnd(130, 230), oppY(p.t) - dir(p.t) * rnd(30, 60), 210, rnd(95, 125), 'pass');
+      if (ty === 'goalkick') return Math.random() < .5 ? pass(p, 0, dir(p.t)) : kick(p, rnd(60, 300), H / 2, 260, 150, 'pass');
+      pass(p, 0, dir(p.t))
+    }
+    function foul(q, h, behind) {
+      const t = q.t, fx = h.x, fy = h.y; st.fouls[t]++; added += .4;
+      let label = 'foul', r = Math.random(), red = behind && r < .05 && q.i > 0;
+      if (!red && r < (behind ? .5 : .16)) {q.yc++; st.yellow[t]++; label = 'yellow'; card = {col: '#ffd23f', n: q.n, t: 2.2}; added += .3; if (q.yc > 1 && q.i > 0) red = true}
+      if (red) {q.off = true; st.red[t]++; label = 'red'; card = {col: '#e5484d', n: q.n, t: 2.6}; added += .7}
+      const pen = inArea(t, fx, fy);
+      setPiece(pen ? 'penalty' : 'direct', h.t, fx, fy, pen ? 'pen' : label)
+    }
+    /* ---------- players ---------- */
+    function input(t) {
+      const k = n => keys[n] ? 1 : 0, wasd = !duo || t === 0, arr = !duo || t === 1;
+      let x = (wasd && k('KeyD') || arr && k('ArrowRight') ? 1 : 0) - (wasd && k('KeyA') || arr && k('ArrowLeft') ? 1 : 0),
+        y = (wasd && k('KeyS') || arr && k('ArrowDown') ? 1 : 0) - (wasd && k('KeyW') || arr && k('ArrowUp') ? 1 : 0);
+      const st_ = stick[t]; if (st_ && Math.hypot(st_.x, st_.y) > .18) {x = st_.x; y = st_.y}
+      const d = Math.hypot(x, y); return d ? {x: x / d, y: y / d} : null
+    }
+    const sprinting = t => sprintBtn[t] || (t === 0 ? keys.ShiftLeft || keys.KeyL || !duo && keys.ShiftRight : keys.ShiftRight);
+    function act(t, shot, pw) {
+      if (state !== 'play' || freeze > 0 || !human(t)) return;
+      let m = me[t]; const v = input(t) || {x: m.dx, y: m.dy};
+      if (set) {
+        if (set.t !== t) return; const p = set.p; me[t] = p;
+        if (set.type === 'penalty') return penalty(p, v.x);
+        if (set.type === 'throw') return pass(p, v.x, v.y);
+        if (set.type === 'corner' && shot) return kick(p, W / 2 + v.x * 50, oppY(t) - dir(t) * 45, 215, 115, 'pass');
+        return shot ? shoot(p, v.x, pw) : pass(p, v.x, v.y)
+      }
+      if (ball.owner === m) {shot ? shoot(m, v.x, pw) : pass(m, v.x, v.y)}
+      else if (shot) {if (m.cool <= 0 && m.lunge <= 0) {const d = dist(m, ball); if (d < 55 && d > 1) {m.dx = (ball.x - m.x) / d; m.dy = (ball.y - m.y) / d} m.lunge = m.slide = .32; m.cool = .9} }
+      else {const l = near(team(t).filter(p => p.i && p !== m), ball); if (l[0]) me[t] = l[0]}
+    }
+    function move(p, tx, ty, sp, dt) {
+      const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy); if (d < 2) return;
+      const s = Math.min(d, sp * (.72 + .28 * p.sta) * dt); p.x += dx / d * s; p.y += dy / d * s; p.dx = dx / d; p.dy = dy / d; p.run += s; p.sta = Math.max(.3, p.sta - s * sp * .0000022)
+    }
+    function think(p, chasers, dt) {
+      const o = ball.owner, own = ownY(p.t), d = dir(p.t);
+      if (p.i === 0) {
+        if (o === p) {
+          p.hold += dt; if (p.hold > 1) {p.hold = 0; pass(p, 0, d); if (ball.owner === p) kick(p, rnd(60, 300), H / 2, 260, 150, 'pass')}
+          else if (ball.feet && p.hold > .4) {p.hold = 0; kick(p, rnd(40, 320), H / 2, 260, 140, 'pass')} return
+        }
+        p.hold = 0;
+        if (!o && ball.vy * d < -120) {const t = (own - ball.y) / ball.vy; if (t < .8) {move(p, clamp(ball.x + ball.vx * t, GL + 4, GR - 4), own + d * 10, p.t ? 165 : 155, dt); return } }
+        const loose = !o && inArea(p.t, ball.x, ball.y) && Math.hypot(ball.vx, ball.vy) < 150;
+        if (loose) move(p, ball.x, ball.y, 95, dt); else move(p, clamp(W / 2 + (ball.x - W / 2) * .55, GL + 8, GR - 8), own + d * 14, 80, dt); return
+      }
+      if (o === p) {
+        const gy = Math.abs(p.y - oppY(p.t)), press = Math.min(...team(1 - p.t).map(q => dist(q, p)));
+        if (gy < 115 && Math.abs(p.x - W / 2) < 95 && (Math.random() < dt * 2.5 || gy < 55)) return shoot(p, 0);
+        if (press < 28 && Math.random() < dt * 3) return pass(p, 0, d);
+        let side = 0; for (const q of team(1 - p.t)) if (dist(p, q) < 40) side += p.x < q.x ? -40 : 40;
+        return move(p, clamp(gy < 200 ? W / 2 : p.x + side, L + 12, R - 12), oppY(p.t), p.t ? 86 : 81, dt)
+      }
+      if (chasers.includes(p)) {
+        const lead = o ? 0 : .25;
+        if (!duo && p.t === 1 && o && o.t === 0 && ball.safe <= 0 && p.cool <= 0 && dist(p, o) < 30 && Math.random() < dt * (p.yc ? 1 : 2.5)) {const d = dist(p, o) || 1; p.dx = (o.x - p.x) / d; p.dy = (o.y - p.y) / d; p.lunge = p.slide = .28; p.cool = 1.3}
+        return move(p, ball.x + ball.vx * lead, ball.y + ball.vy * lead, p.t ? 90 : 88, dt)
+      }
+      const s = spot(p, false), att = o && o.t === p.t ? .1 : -.1;
+      let y = clamp(s.y + (ball.y - H / 2) * .55 + d * att * (B - T), T + 30, B - 30);
+      /* attackers try to stay onside */
+      if (o && o.t === p.t) {
+        const opp = team(1 - p.t).map(q => prog(p.t, q.y)).sort((a, b) => b - a), lim = Math.max(opp[1] || 0, prog(p.t, ball.y), (B - T) / 2);
+        const m = lim - 6 + (p.i > 8 ? 10 + Math.sin(time * 1.7 + p.i * 3) * 30 : 0); if (prog(p.t, y) > m || p.i > 8 && prog(p.t, ball.y) > (B - T) * .35) y = d > 0 ? T + m : B - m
+      }
+      move(p, s.x + (ball.x - W / 2) * .25, y, p.i > 8 ? 88 : 74, dt)
+    }
+    function goal(t) {score[t]++; added += 1; flash('goal'); state = 'goal'; freeze = 2; ball.next = 1 - t; ball.owner = null; set = null; ball.vx *= .1; ball.vy *= .1; board()}
+    function step(dt) {
+      if (msgT > 0) msgT -= dt; if (card && (card.t -= dt) <= 0) card = null;
+      if (state === 'goal') {freeze -= dt; if (freeze <= 0) {state = 'play'; if (time >= HALF + added * MIN) endHalf(); else kickoff(ball.next)} return }
+      if (state !== 'play') return;
+      for (const t of [0, 1]) if (me[t].off) me[t] = near(team(t).filter(p => p.i), ball)[0];
+      if (freeze > 0) {freeze -= dt; return }
+      time += dt; board();
+      if (set) {
+        set.wait += dt;
+        if (!duo && set.p.t === 1 && set.wait > 1.3 || set.wait > (set.type === 'kickoff' ? 5 : 8)) takeAI();
+        return
+      }
+      ball.safe -= dt;
+      const o = ball.owner; if (o) st.poss[o.t] += dt;
+      for (const t of [0, 1]) {if (!human(t)) continue; if (o && o.t === t) me[t] = o; else {const n = near(team(t).filter(p => p.i), ball)[0]; if (!input(t) && dist(n, ball) + 40 < dist(me[t], ball)) me[t] = n} }
+      const chasers = []; for (let t = 0; t < 2; t++) {if (o && o.t === t) continue; const l = near(team(t).filter(p => p.i && !isMe(p)), ball); chasers.push(l[0]); if (t && !duo) chasers.push(l[1], l[2])}
+      const before = ball;
+      for (const p of on()) {
+        p.cool -= dt; p.slide -= dt;
+        if (p.dive) {move(p, p.dive.x, p.dive.y, 130, dt); if (ball.owner || Math.hypot(ball.vx, ball.vy) < 60) p.dive = null; continue}
+        if (p.lunge > 0) {p.lunge -= dt; p.x += p.dx * 190 * dt; p.y += p.dy * 190 * dt}
+        else if (isMe(p)) {
+          const v = input(p.t);
+          if (v) {const fast = sprinting(p.t) && p.sta > .35, s = (ball.owner === p ? 86 : 100) * (fast ? 1.35 : 1) * (.72 + .28 * p.sta); if (fast) p.sta = Math.max(.3, p.sta - dt * .035); p.x += v.x * s * dt; p.y += v.y * s * dt; p.dx = v.x; p.dy = v.y; p.run += s * dt; p.sta = Math.max(.3, p.sta - dt * .004)}
+          else if (ball.owner !== p) move(p, ball.x, ball.y, 86, dt)
+        }
+        else think(p, chasers, dt);
+        if (ball !== before || set) return;
+        p.x = clamp(p.x, L - 6, R + 6); p.y = clamp(p.y, T - 4, B + 4)
+      }
+      const all = on(); for (let i = 0; i < all.length; i++)for (let j = i + 1; j < all.length; j++) {
+        const a = all[i], b = all[j], d = dist(a, b);
+        if (d < 13 && d > 0) {const k = (13 - d) / d / 2, x = (b.x - a.x) * k, y = (b.y - a.y) * k; a.x -= x; a.y -= y; b.x += x; b.y += y}
+      }
+      const h = ball.owner;
+      if (h) {
+        const gk = h.i === 0; ball.x = h.x + h.dx * 9; ball.y = h.y + h.dy * 9; if (gk) {ball.x = clamp(ball.x, L + 2, R - 2); ball.y = clamp(ball.y, T + 2, B - 2)}
+        if (ball.safe <= 0 && (!gk || ball.feet)) for (const q of team(1 - h.t)) {
+          if (q.lunge > 0) {
+            if (dist(q, h) > 17) continue; q.lunge = 0; const behind = q.dx * h.dx + q.dy * h.dy > .5;
+            if (Math.random() < (behind ? .6 : .12)) return foul(q, h, behind);
+            if (Math.random() < .75) {h.cool = .7; touch(q); give(q); ball.safe = .5} break
+          }
+        }
+      }
+      else {
+        ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+        if (ball.z > 0 || ball.vz > 0) {ball.vz -= 260 * dt; ball.z += ball.vz * dt; if (ball.z <= 0) {ball.z = 0; ball.vz = ball.vz < -60 ? -ball.vz * .45 : 0; ball.vx *= .8; ball.vy *= .8} }
+        const f = Math.exp(-(ball.z > 0 ? .25 : 1.1) * dt); ball.vx *= f; ball.vy *= f;
+        const sp = Math.hypot(ball.vx, ball.vy);
+        for (const q of near(on(), ball)) {
+          const gk = q.i === 0 && inArea(q.t, ball.x, ball.y);
+          if (q.cool > 0 && !(q.lunge > 0) || q === ball.taker) continue; if (dist(q, ball) > (gk ? 21 : 10)) continue; if (ball.z > (gk ? 30 : 17)) continue;
+          if (gk && sp > 250 && Math.random() < .5) {touch(q); ball.vx = (ball.x < W / 2 ? -1 : 1) * rnd(220, 320); ball.vy *= .2; ball.vz = rnd(20, 70); ball.last = q.t; ball.off = null; q.cool = .8; flash('save', .8); break}
+          if (!gk && sp > 340) {
+            if (inArea(q.t, q.x, q.y) && Math.random() < .03) {st.fouls[q.t]++; added += .4; return setPiece('penalty', 1 - q.t, q.x, q.y, 'hand')}
+            touch(q); ball.vx = ball.vx * -.25 + rnd(-70, 70); ball.vy *= -.25; ball.last = q.t; q.cool = .3; ball.off = null
+          }
+          else receive(q);
+          break
+        }
+      }
+      if (set) return;
+      if (ball.owner === null || ball.owner.i !== 0) {
+        if (ball.y < T || ball.y > B) {
+          const top = ball.y < T, def = ownY(0) === (top ? T : B) ? 0 : 1, att = 1 - def;
+          if (!ball.owner && ball.z < 32 && (Math.abs(ball.x - GL) < 4 || Math.abs(ball.x - GR) < 4)) {ball.y = top ? T + 1 : B - 1; ball.vy *= -.5; ball.vx += rnd(-60, 60); flash('post', 1)}
+          else if (ball.x > GL && ball.x < GR && ball.z < 26 && !(ball.noGoal && ball.last === att)) return goal(att);
+          else if (ball.last === def) {st.corner[att]++; return setPiece('corner', att, ball.x < W / 2 ? L + 3 : R - 3, top ? T + 3 : B - 3, 'corner')}
+          else return setPiece('goalkick', def, ball.x < W / 2 ? 155 : 205, top ? T + 28 : B - 28, 'goalkick')
+        }
+        else if (ball.x < L || ball.x > R) return setPiece('throw', 1 - ball.last, ball.x < L ? L + 1 : R - 1, ball.y, 'throwin')
+      }
+      if (time >= HALF + added * MIN && !(ball.passed === null && Math.hypot(ball.vx, ball.vy) > 150)) endHalf()
+    }
+    function endHalf() {
+      board(); set = null; card = null; msgT = 0; charge = [null, null];
+      if (half === 1) {
+        state = 'break';
+        subs = ''; for (let t = 0; t < 2; t++) {
+          const l = team(t).filter(p => p.i).sort((a, b) => a.sta - b.sta).slice(0, 3);
+          for (const p of l) {if (t === 0) subs += `№${p.n} → №${p.n + 11} `; p.n += 11; p.sta = 1; p.yc = 0}
+          for (const p of team(t)) p.sta = Math.min(1, p.sta + .25)
+        }
+      }
+      else {state = 'end'; record()}
+      show(state)
+    }
+    /* ---------- pseudo-3D view ---------- */
+    const FAR = .74, TOP = 58;
+    const sc = y => FAR + (1 - FAR) * y / H;
+    const sx = (x, y) => W / 2 + (x - W / 2) * sc(y);
+    const sy = y => {const t = y / H; return TOP + (H - TOP - 4) * (FAR * t + (1 - FAR) * t * t / 2) / ((1 + FAR) / 2)};
+    const mk = (w, h) => {const e = document.createElement('canvas'); e.width = w * 1.5; e.height = h * 1.5; const g = e.getContext('2d'); g.scale(3, 3); return [e, g]};
+    function makeBackground() {
+      let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const [tex, g] = mk(W * 2, H * 2);
+      for (let i = 0; i < 12; i++) {g.fillStyle = i % 2 ? '#2c7a34' : '#38903d'; g.fillRect(0, i * 45, W, 45)}
+      for (let i = 0; i < 26000; i++) {g.fillStyle = ['#ffffff12', '#0000001c', '#b7d96a1c', '#0b3d1430'][i & 3]; g.fillRect(r() * W, r() * H, .7, 1 + r() * 2)}
+      for (const y of [T + 20, B - 20, H / 2]) {const w = g.createRadialGradient(W / 2, y, 2, W / 2, y, 46); w.addColorStop(0, '#8a7a3c44'); w.addColorStop(1, '#8a7a3c00'); g.fillStyle = w; g.fillRect(W / 2 - 46, y - 46, 92, 92)}
+      const line = '#f4f7f2d0'; g.strokeStyle = line; g.fillStyle = line; g.lineWidth = 1.8;
+      const ring = (x, y, rad, a, b) => {g.beginPath(); g.arc(x, y, rad, a, b); g.stroke()}, dot = (x, y) => {g.beginPath(); g.arc(x, y, 2.4, 0, 7); g.fill()};
+      g.strokeRect(L, T, R - L, B - T); g.beginPath(); g.moveTo(L, H / 2); g.lineTo(R, H / 2); g.stroke(); ring(W / 2, H / 2, GAP, 0, 7); dot(W / 2, H / 2);
+      for (const [y, d] of [[T, 1], [B, -1]]) {
+        g.strokeRect(85, Math.min(y, y + d * 78), 190, 78); g.strokeRect(GL - 16, Math.min(y, y + d * 28), 132, 28); dot(W / 2, y + d * 52);
+        const a = Math.asin(26 / GAP); d > 0 ? ring(W / 2, y + 52, GAP, a, Math.PI - a) : ring(W / 2, y - 52, GAP, Math.PI + a, 2 * Math.PI - a)
+      }
+      ring(L, T, 7, 0, 1.57); ring(R, T, 7, 1.57, 3.14); ring(R, B, 7, 3.14, 4.71); ring(L, B, 7, 4.71, 6.28);
+      const [bg, b] = mk(W * 2, H * 2);
+      b.fillStyle = '#101a28'; b.fillRect(0, 0, W, H);
+      b.fillStyle = '#246b30'; b.fillRect(0, TOP - 8, W, H);
+      /* stands and crowd */
+      for (let y = 3; y < TOP - 12; y += 4.2)for (let x = 0; x < W; x += 3.6) {b.fillStyle = ['#d9b79a', '#c33b3f', '#e9c53a', '#3b6fc3', '#e8ecf2', '#2a3446', '#2a3446'][r() * 7 | 0]; b.fillRect(x + r(), y + r(), 2.6, 3)}
+      const shade = b.createLinearGradient(0, 0, 0, TOP); shade.addColorStop(0, '#000b'); shade.addColorStop(1, '#0002'); b.fillStyle = shade; b.fillRect(0, 0, W, TOP - 10);
+      for (let i = 0; i < 6; i++) {b.fillStyle = ['#0d47a1', '#b71c1c', '#111827'][i % 3]; b.fillRect(i * 60, TOP - 13, 59, 11); b.fillStyle = '#fff'; b.font = '700 7px Inter,system-ui,sans-serif'; b.textAlign = 'center'; b.fillText(['FAIR PLAY', 'FOOTBALL', 'RESPECT'][i % 3], i * 60 + 30, TOP - 5)}
+      for (let y = 0; y < H; y += 2)b.drawImage(tex, 0, y * 3, W * 3, 6, sx(0, y), sy(y), W * sc(y), sy(y + 2) - sy(y) + .7);
+      for (const x of [40, 320]) {const l = b.createRadialGradient(x, 0, 4, x, 0, 230); l.addColorStop(0, '#ffffff55'); l.addColorStop(.25, '#ffffff14'); l.addColorStop(1, '#ffffff00'); b.fillStyle = l; b.fillRect(0, 0, W, H)}
+      const v = b.createRadialGradient(W / 2, H / 2, 160, W / 2, H / 2, 390); v.addColorStop(0, '#0000'); v.addColorStop(1, '#0007'); b.fillStyle = v; b.fillRect(0, 0, W, H);
+      return bg
+    }
+    const background = makeBackground();
+    function poly(pts, fill) {c.fillStyle = fill; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.fill()}
+    function seg(a, b, d, e, w, col) {c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke()}
+    function oval(x, y, rx, ry, col, rot = 0) {c.fillStyle = col; c.beginPath(); c.ellipse(x, y, rx, ry, rot, 0, 7); c.fill()}
+    function goalFrame(line, d) {
+      const back = line - d * 18, h = 28;
+      const P = (x, y, z) => [sx(x, y), sy(y) - z * sc(y)];
+      const net = (a, b, d2, e, n, m) => {
+        const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+        for (let i = 0; i <= n; i++) {const p = mix(a, b, i / n), q = mix(e, d2, i / n); seg(p[0], p[1], q[0], q[1], .45, '#ffffff80')}
+        for (let j = 0; j <= m; j++) {const p = mix(a, e, j / m), q = mix(b, d2, j / m); seg(p[0], p[1], q[0], q[1], .45, '#ffffff80')}
+      };
+      const fl = P(GL, line, 0), fr = P(GR, line, 0), tl = P(GL, line, h), tr_ = P(GR, line, h), bl = P(GL, back, 0), br = P(GR, back, 0), ul = P(GL, back, h * .7), ur = P(GR, back, h * .7);
+      poly([fl, fr, br, bl], '#0000002a'); net(bl, br, ur, ul, 18, 6); net(tl, tr_, ur, ul, 18, 4); net(fl, bl, ul, tl, 4, 6); net(fr, br, ur, tr_, 4, 6);
+      for (const [a, b] of [[ul, bl], [ur, br], [tl, ul], [tr_, ur]]) seg(a[0], a[1], b[0], b[1], 1.2, '#c8d0d8');
+      for (const [a, b] of [[fl, tl], [fr, tr_], [tl, tr_]]) {seg(a[0], a[1], b[0], b[1], 4, '#9aa3ad'); seg(a[0], a[1], b[0], b[1], 2.6, '#fff')}
+    }
+    const SKIN = ['#e3b08a', '#b97a50', '#70452c', '#efc7a6'], HAIR = ['#24170e', '#0e0e10', '#7a5228', '#c9a15a'];
+    function man(p) {
+      const gk = p.i === 0, k = sc(p.y) * .9, X = sx(p.x, p.y), Y = sy(p.y);
+      const shirt = gk ? (p.t ? ['#a78bfa', '#5b3fb8'] : ['#67d3ff', '#1678a8']) : p.t ? ['#ff5a60', '#9d141c'] : ['#ffe36b', '#d19a00'];
+      const shorts = p.t ? '#f1f3f5' : '#14315c', sock = p.t ? '#b3121b' : '#ffd23f', skin = SKIN[(p.i * 3 + p.t) % 4], hair = HAIR[(p.i + p.t * 2) % 4];
+      oval(X + 5 * k, Y + 1, 10 * k, 3.2 * k, '#0005');
+      c.save(); c.translate(X, Y); c.scale(k, k);
+      const side = p.dx < 0 ? -1 : 1, away = p.dy < 0;
+      if (p.slide > 0) {
+        c.scale(side, 1); c.translate(0, -3); seg(-20, 3, -9, 2, 3, '#ffffff40');
+        seg(2, 0, 13, 3, 4, skin); seg(9, 2, 14, 3, 4, sock); seg(1, -2, 8, -6, 4, skin); seg(8, -6, 11, 0, 3.5, sock); oval(15, 3, 3, 1.8, '#111');
+        seg(-2, -1, 3, 0, 7, shorts); seg(-9, -6, -2, -1, 9, shirt[0]); seg(-9, -5, -14, 2, 2.6, skin); oval(-12, -11, 3.6, 3.8, skin); oval(-12.6, -12.6, 3.7, 2.8, hair)
+      }
+      else {
+        const moving = p.run - (p.was || 0) > .05; p.was = p.run; if (moving) p.anim = 8; else p.anim = (p.anim || 0) - 1;
+        const sw = p.anim > 0 ? Math.sin(p.run / 4.5) : 0;
+        if (p.dive) {c.rotate((p.dive.x < p.x ? -1 : 1) * 1.1); c.translate(0, 3)}
+        for (const [s, ph] of [[-1, sw], [1, -sw]]) {
+          const fx = s * 3 + ph * 4 * Math.abs(p.dx), fy = -Math.max(0, ph) * 4, kx = s * 2.8 + ph * 2 * Math.abs(p.dx), ky = -6 + fy * .5;
+          seg(s * 2.5, -11, kx, ky, 3.4, skin); seg(kx, ky, fx, fy - 1, 3, sock); oval(fx + side * 1.2, fy, 2.8, 1.6, '#0d0f13')
+        }
+        poly([[-5, -14], [5, -14], [5.6, -8.5], [1, -9], [0, -11], [-1, -9], [-5.6, -8.5]], shorts);
+        const throwing = set && set.p === p && set.type === 'throw' || p.dive;
+        for (const s of [-1, 1]) {
+          const hx = throwing ? s * 3 : s * 7.5 - s * sw * s, hy = throwing ? -33 : -15 + s * sw * 3;
+          seg(s * 5, -23, s * 6.8, throwing ? -28 : -19, 3.2, shirt[1]); seg(s * 6.8, throwing ? -28 : -19, hx, hy, 2.4, skin); if (gk) oval(hx, hy, 2.2, 2.2, '#f5f7fa')
+        }
+        const g = c.createLinearGradient(-6, -24, 6, -14); g.addColorStop(0, shirt[0]); g.addColorStop(1, shirt[1]);
+        poly([[-6.2, -24], [-2.2, -25.5], [2.2, -25.5], [6.2, -24], [4.8, -13.5], [-4.8, -13.5]], g);
+        c.fillStyle = p.t ? '#fff' : '#14315c'; c.font = '800 6.5px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText(p.n, 0, -17);
+        seg(0, -26.5, 0, -25, 2.6, skin); oval(0, -29.5, 3.7, 4.1, skin);
+        if (away) oval(0, -30.4, 3.9, 3.6, hair); else {oval(0, -32, 3.9, 2.3, hair); oval(-1.4, -29.6, .5, .6, '#222'); oval(1.4, -29.6, .5, .6, '#222')}
+      }
+      if (p.yc) {c.fillStyle = '#ffd23f'; c.fillRect(7, -32, 3, 4.5)}
+      c.restore()
+    }
+    function drawBall() {
+      const k = sc(ball.y), X = sx(ball.x, ball.y), z = ball.z, Y = sy(ball.y) - z * k, r = (3.8 + z * .035) * k;
+      oval(X + z * .2, sy(ball.y) + 1, 4 * k, 1.7 * k, '#0007');
+      const g = c.createRadialGradient(X - r * .35, Y - r * 1.35, .5, X, Y - r, r * 1.2); g.addColorStop(0, '#fff'); g.addColorStop(1, '#a9b2bd'); oval(X, Y - r, r, r, g);
+      const a = (ball.x + ball.y) / 9; oval(X + Math.cos(a) * r * .25, Y - r + Math.sin(a) * r * .25, r * .34, r * .34, '#14181e');
+      for (let i = 0; i < 3; i++) {const b = a + i * 2.1; oval(X + Math.cos(b) * r * .75, Y - r + Math.sin(b) * r * .75, r * .17, r * .17, '#14181e')}
+    }
+    function banner(text, y) {c.font = '800 28px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.lineWidth = 6; c.lineJoin = 'round'; c.strokeStyle = '#07101c'; c.strokeText(text, W / 2, y, W - 20); c.fillStyle = '#ffd23f'; c.fillText(text, W / 2, y, W - 20)}
+    const put = (id, v) => {if ($(id).textContent !== v) $(id).textContent = v};
+    /* camera follows the ball over a pitch larger than the screen */
+    const ZOOM = 1, cam = {x: W / 2, y: H / 2};
+    function follow() {
+      const tx = clamp(sx(ball.x, ball.y), W / ZOOM / 2, W - W / ZOOM / 2), ty = clamp(sy(ball.y), H / ZOOM / 2, H - H / ZOOM / 2);
+      cam.x += (tx - cam.x) * .09; cam.y += (ty - cam.y) * .09
+    }
+    function minimap() {
+      const k = .14, w = W * k, h = H * k, x = W - w - 6, y = H - h - 40;
+      c.fillStyle = '#06101cb0'; c.fillRect(x, y, w, h); c.strokeStyle = '#ffffff70'; c.lineWidth = .8; c.strokeRect(x + L * k, y + T * k, (R - L) * k, (B - T) * k);
+      c.beginPath(); c.moveTo(x + L * k, y + h / 2); c.lineTo(x + R * k, y + h / 2); c.stroke();
+      for (const p of on()) oval(x + p.x * k, y + p.y * k, 1.7, 1.7, isMe(p) ? '#fff' : p.t ? '#ff5a60' : '#ffd23f');
+      oval(x + ball.x * k, y + ball.y * k, 1.5, 1.5, '#7dffb0')
+    }
+    function draw() {
+      follow(); c.save(); c.translate(W / 2, H / 2); c.scale(ZOOM, ZOOM); c.translate(-cam.x, -cam.y);
+      c.drawImage(background, 0, 0, W, H);
+      goalFrame(T, 1);
+      for (const t of [0, 1]) {
+        const m = me[t]; if (!human(t) || !m || m.off) continue; const col = duo ? (t ? '#ff8a8f' : '#ffe36b') : '#fff';
+        c.strokeStyle = col; c.lineWidth = 1.8; c.beginPath(); c.ellipse(sx(m.x, m.y), sy(m.y), 11, 5, 0, 0, 7); c.stroke();
+        const X = sx(m.x, m.y), Y = sy(m.y) - 36 * sc(m.y); poly([[X - 4, Y - 5], [X + 4, Y - 5], [X, Y]], col);
+        c.fillStyle = '#0008'; c.fillRect(X - 11, Y - 11, 22, 3); c.fillStyle = m.sta > .55 ? '#4ade80' : '#ff9f43'; c.fillRect(X - 11, Y - 11, 22 * m.sta, 3);
+        if (charge[t] !== null) {const pw = power(t); c.fillStyle = '#0009'; c.fillRect(X - 15, sy(m.y) + 7, 30, 5); c.fillStyle = pw > .8 ? '#ff5a60' : '#ffd23f'; c.fillRect(X - 15, sy(m.y) + 7, 30 * pw, 5)}
+      }
+      const things = on().map(p => ({y: p.y, f: () => man(p)})); things.push({y: ball.y + .5, f: drawBall}); things.sort((a, b) => a.y - b.y).forEach(o => o.f());
+      goalFrame(B, -1);
+      c.restore(); if (ZOOM > 1) minimap();
+      if (msgT > 0) banner(tr(msg), H / 2 - 70);
+      if (card) {c.fillStyle = card.col; c.fillRect(W / 2 - 15, H / 2 - 56, 30, 40); c.fillStyle = '#10151d'; c.font = '800 15px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText(card.n, W / 2, H / 2 - 31)}
+      let hint = '';
+      for (const t of [0, 1]) {
+        const n = t ? '2' : ''; let a = 'sw', b = 'tackle';
+        if (state === 'play' && set) {
+          const ty = set.type;
+          if (set.t === t && human(t)) {a = 'pass'; b = ty === 'throw' ? 'throw' : ty === 'corner' ? 'cross' : 'shoot'; hint = (duo ? nickOf(t) + ': ' : '') + tr('h_' + ty)}
+          else if (ty === 'penalty' && !duo) hint = tr('h_dive')
+        }
+        else if (ball.owner === me[t]) {a = 'pass'; b = 'shoot'}
+        put('a' + n, tr(a)); put('b' + n, tr(b))
+      }
+      put('hint', hint)
+    }
+    /* ---------- screens and controls ---------- */
+    const power = t => clamp((performance.now() - charge[t]) / 800, 0, 1);
+    const SCREENS = ['welcome', 'login', 'profile', 'home', 'keys', 'menu', 'over'];
+    let paused = false, from = 'home';
+    function open(id) {for (const s of SCREENS) $(s).hidden = s !== id; document.querySelector('main').inert = !!id; release()}
+    function release() {for (const k in keys) keys[k] = false; stick = [null, null]; sprintBtn = [false, false]; charge = [null, null]; for (const k of document.querySelectorAll('.knob')) k.style.transform = ''}
+    function show(kind) {
+      if (kind === 'break') {$('title').textContent = tr('brk'); $('text').innerHTML = `${tr('score')} ${score[0]} : ${score[1]}<br>${tr('subs')}: ${subs}<br>${tr('ends')}`; $('go').textContent = tr('second')}
+      else if (kind === 'end') {
+        $('title').textContent = duo && score[0] !== score[1] ? nickOf(score[0] > score[1] ? 0 : 1) + ' ' + tr('pwins') : tr(score[0] > score[1] ? 'win' : score[0] < score[1] ? 'lose' : 'draw');
+        const tot = st.poss[0] + st.poss[1] || 1, p = Math.round(st.poss[0] / tot * 100), row = (n, k) => `<br>${tr(n)}: ${st[k][0]} : ${st[k][1]}`;
+        $('text').innerHTML = `${tr('score')} ${score[0]} : ${score[1]}<br>${tr('poss')}: ${p}% : ${100 - p}%` + row('shots', 'shots') + row('corners', 'corner') + row('offsides', 'offside') + row('fouls', 'fouls') + row('yellows', 'yellow') + row('reds', 'red'); $('go').textContent = tr('again')
+      }
+      else {$('title').textContent = tr('pausedT'); $('text').textContent = score[0] + ' : ' + score[1]; $('go').textContent = tr('resume')}
+      open('over')
+    }
+    function applyLang() {
+      document.documentElement.lang = lang; for (const e of document.querySelectorAll('[data-t]')) e.textContent = tr(e.dataset.t);
+      for (const e of document.querySelectorAll('[data-p]')) {e.placeholder = tr(e.dataset.p); e.setAttribute('aria-label', e.placeholder)}
+      for (const e of [...$('langs').children, ...$('wlangs').children]) e.setAttribute('aria-pressed', e.dataset.v === lang);
+      for (const e of $('lens').children) e.setAttribute('aria-pressed', +e.dataset.v === nextHalf); names(); board()
+    }
+    /* accounts live in this browser only */
+    let users = [], user = null, rival = null, second = false, mode = 'reg', sure = false;
+    try {
+      const a = JSON.parse(localStorage.getItem('accounts')); if (Array.isArray(a)) users = a;
+      else {const old = JSON.parse(localStorage.getItem('profile')); if (old && old.nick) users = [old]}
+    } catch { }
+    const save = () => {try {localStorage.setItem('accounts', JSON.stringify(users))} catch {return false} return true};
+    const hash = t => {let h = 2166136261; for (const ch of t) h = Math.imul(h ^ ch.codePointAt(0), 16777619); return h >>> 0};
+    const find = n => users.find(u => u.nick.toLowerCase() === n.toLowerCase());
+    const nickOf = t => {const u = t ? duo && rival : user; return u ? u.nick : tr(t ? 'them' : 'us')};
+    const AVATARS = ['⚽', '🦁', '🐯', '🦅', '🐺', '🔥', '⭐', '👑'];
+    function face(el, a) {el.textContent = ''; if (a && a.startsWith('data:image/')) {const i = new Image(); i.src = a; i.alt = ''; el.appendChild(i)} else el.textContent = a || '⚽'}
+    function names() {
+      $('usname').textContent = nickOf(0); $('themname').textContent = nickOf(1);
+      face($('face0'), user && user.avatar); $('face1').hidden = !(duo && rival); if (rival) face($('face1'), rival.avatar);
+      $('hello').textContent = user ? tr('hi') + ', ' + user.nick + '!' : ''; face($('bigface'), user && user.avatar);
+      $('wtitle').textContent = second ? tr('p2t') : tr('title'); $('wback').hidden = !second;
+      $('ltitle').textContent = (second ? tr('p2t') + ': ' : '') + tr(mode === 'reg' ? 'regT' : 'enter'); $('lsub').textContent = mode === 'reg' ? tr('note') : '';
+      $('lgo').textContent = tr(mode === 'reg' ? 'create' : 'enter')
+    }
+    function ask(m) {mode = m; $('nick').value = ''; $('code').value = ''; $('lerr').textContent = ''; names(); open('login')}
+    function welcome(isSecond) {second = isSecond; names(); open('welcome')}
+    $('wreg').onclick = () => ask('reg'); $('wlog').onclick = () => ask('log'); $('wback').onclick = () => {second = false; open('home')};
+    $('lback').onclick = () => {names(); open('welcome')};
+    $('lform').onsubmit = e => {
+      e.preventDefault(); const code = $('code').value, nick = $('nick').value.trim(), err = k => $('lerr').textContent = tr(k);
+      let u = find(nick);
+      if (mode === 'reg') {
+        if (nick.length < 2 || code.length < 4) return err('short'); if (u) return err('taken');
+        u = {nick, h: hash(code), avatar: '⚽', num: 10, club: '', about: '', games: 0, wins: 0, goals: 0}; users.push(u); save()
+      }
+      else {if (!u) return err('nouser'); if (hash(code) !== u.h) return err('wrong')}
+      if (second && u === user) return err('same');
+      $('code').value = '';
+      if (second) {rival = u; duo = true; second = false; names(); open('keys'); showKeys()}
+      else {user = u; names(); open('home')}
+    };
+    /* profile */
+    let pick = '⚽';
+    function choose(a) {pick = a; face($('pface'), a); for (const b of $('avatars').children) b.setAttribute('aria-pressed', b.textContent === a)}
+    for (const a of AVATARS) {const b = document.createElement('button'); b.type = 'button'; b.textContent = a; b.onclick = () => choose(a); $('avatars').appendChild(b)}
+    $('photo').onchange = e => {
+      const f = e.target.files[0]; if (!f) return; const r = new FileReader();
+      r.onload = () => {
+        const i = new Image(); i.onload = () => {
+          const k = document.createElement('canvas'); k.width = k.height = 128; const m = Math.min(i.width, i.height);
+          k.getContext('2d').drawImage(i, (i.width - m) / 2, (i.height - m) / 2, m, m, 0, 0, 128, 128); choose(k.toDataURL('image/jpeg', .85))
+        };
+        i.onerror = () => $('perr').textContent = tr('badimg'); i.src = r.result
+      }; r.readAsDataURL(f); e.target.value = ''
+    };
+    function openProfile() {
+      sure = false; $('del').textContent = tr('del'); $('pnick').value = user.nick; $('pnum').value = user.num || 10; $('pclub').value = user.club || ''; $('pabout').value = user.about || ''; $('ppass').value = ''; $('perr').textContent = '';
+      $('stats').textContent = `${tr('games')}: ${user.games || 0} · ${tr('wins')}: ${user.wins || 0} · ${tr('goals')}: ${user.goals || 0}`; choose(user.avatar || '⚽'); open('profile')
+    }
+    $('pform').onsubmit = e => {
+      e.preventDefault(); const nick = $('pnick').value.trim(), pass = $('ppass').value, other = find(nick), err = k => $('perr').textContent = tr(k);
+      if (nick.length < 2 || pass && pass.length < 4) return err('short'); if (other && other !== user) return err('taken');
+      user.nick = nick; user.num = clamp(Math.round(+$('pnum').value) || 10, 1, 99); user.club = $('pclub').value.trim(); user.about = $('pabout').value.trim(); user.avatar = pick; if (pass) user.h = hash(pass);
+      err(save() ? 'saved' : 'nosave'); $('ppass').value = ''; names()
+    };
+    $('profilebtn').onclick = openProfile; $('pback').onclick = () => open('home');
+    $('del').onclick = () => {
+      if (!sure) {sure = true; $('del').textContent = tr('confirm'); return }
+      users = users.filter(u => u !== user); save(); try {localStorage.removeItem('profile')} catch { } user = null; welcome(false)
+    };
+    $('logout').onclick = () => {user = rival = null; duo = false; welcome(false)};
+    function record() {[user, duo ? rival : null].forEach((u, t) => {if (!u) return; u.games = (u.games || 0) + 1; u.goals = (u.goals || 0) + score[t]; if (score[t] > score[1 - t]) u.wins = (u.wins || 0) + 1}); save()}
+    function showKeys() {$('solokeys').hidden = duo; $('duokeys').hidden = !duo}
+    let nextHalf = 120;
+    try {const v = localStorage.getItem('lang'); if (TEXT[v]) lang = v} catch { }
+    $('wlangs').onclick = $('langs').onclick = e => {const v = e.target.dataset.v; if (!v) return; lang = v; try {localStorage.setItem('lang', v)} catch { } applyLang()};
+    $('lens').onclick = e => {const v = e.target.dataset.v; if (!v) return; nextHalf = +v; applyLang()};
+    function start() {
+      HALF = nextHalf; MIN = HALF / 45; newMatch(); if (user) players[9].n = user.num || 10; if (duo && rival) players[20].n = rival.num || 10;
+      document.body.classList.toggle('duo', duo); names(); state = 'play'; paused = false; open(null)
+    }
+    const home = () => {duo = false; document.body.classList.remove('duo'); names(); open('home')};
+    $('play').onclick = () => {duo = false; showKeys(); open('keys')}; $('duobtn').onclick = () => {duo = false; rival = null; welcome(true)}; $('kgo').onclick = start; $('kback').onclick = home;
+    $('menubtn').onclick = () => {open('menu')};
+    $('back').onclick = () => open('home');
+    $('quit').onclick = () => {state = 'start'; paused = false; home()};
+    $('pause').onclick = () => {if (state === 'play') {paused = true; show('pause')} };
+    $('go').onclick = () => {if (paused) {paused = false; open(null)} else if (state === 'break') {half = 2; time = 0; added = 0; state = 'play'; kickoff(1); board(); open(null)} else start()};
+    /* one control pad per player */
+    const owns = t => set ? set.t === t && human(t) : ball.owner === me[t];
+    /* the shot charges while held and fires on release */
+    function press(t) {
+      if (state !== 'play' || paused) return;
+      if (owns(t) && !(set && (set.type === 'throw' || set.type === 'penalty'))) charge[t] = performance.now(); else act(t, true)
+    }
+    function let_go(t) {if (charge[t] === null) return; const pw = power(t); charge[t] = null; if (state === 'play') act(t, true, pw)}
+    function tap(t) {if (state === 'play' && !paused) {charge[t] = null; act(t, false)} }
+    function hold(id, down, up) {
+      const e = $(id); e.addEventListener('pointerdown', v => {v.preventDefault(); try {e.setPointerCapture(v.pointerId)} catch { } down()});
+      for (const n of ['pointerup', 'pointercancel']) e.addEventListener(n, () => up && up()); e.addEventListener('contextmenu', v => v.preventDefault())
+    }
+    for (const [t, n] of [[0, ''], [1, '2']]) {
+      const pad = $('stick' + n), knob = $('knob' + n); let pid = null;
+      const moveStick = e => {
+        const r = pad.getBoundingClientRect(), reach = r.width * .29; let x = (e.clientX - r.left - r.width / 2) / reach, y = (e.clientY - r.top - r.height / 2) / reach;
+        const d = Math.hypot(x, y); if (d > 1) {x /= d; y /= d} stick[t] = {x, y}; knob.style.transform = `translate(${x * reach}px,${y * reach}px)`
+      };
+      pad.addEventListener('pointerdown', e => {pid = e.pointerId; try {pad.setPointerCapture(pid)} catch { } moveStick(e)});
+      pad.addEventListener('pointermove', e => {if (stick[t] && e.pointerId === pid) moveStick(e)});
+      for (const ev of ['pointerup', 'pointercancel']) pad.addEventListener(ev, e => {if (e.pointerId === pid) {stick[t] = null; knob.style.transform = ''} });
+      hold('a' + n, () => tap(t)); hold('b' + n, () => press(t), () => let_go(t)); hold('s' + n, () => sprintBtn[t] = true, () => sprintBtn[t] = false)
+    }
+    const KICK = {Space: 0, KeyK: 0, Enter: 1, NumpadEnter: 1}, PASS = {KeyE: 0, KeyJ: 0, Slash: 1};
+    addEventListener('keydown', e => {
+      if (state !== 'play' || paused) return; if (e.code === 'Escape') return $('pause').onclick();
+      if (e.code.startsWith('Arrow') || e.code in KICK || e.code === 'Slash') e.preventDefault();
+      if (!e.repeat && e.code in PASS) tap(PASS[e.code]); if (!e.repeat && e.code in KICK) press(KICK[e.code]); keys[e.code] = true
+    });
+    addEventListener('keyup', e => {keys[e.code] = false; if (e.code in KICK) let_go(KICK[e.code])});
+    addEventListener('blur', release);
+    function loop(now) {const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; if (!paused) step(dt); draw(); requestAnimationFrame(loop)}
+    newMatch(); state = 'start'; applyLang(); open('welcome'); requestAnimationFrame(loop);
+  </script>
+
+</body>
+
+</html>
