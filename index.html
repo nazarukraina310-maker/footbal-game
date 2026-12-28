@@ -42,12 +42,12 @@
   <style>
     :root {
       color-scheme: dark;
-      --bg: #08111d;
-      --panel: #14243b;
-      --fg: #eef4fb;
-      --mute: #9bb0c9;
-      --yellow: #ffd23f;
-      --red: #ff6167;
+      --bg: #071a4a;
+      --panel: #123079;
+      --fg: #f4f8ff;
+      --mute: #b4c8f5;
+      --yellow: #ffc928;
+      --red: #ff4d5e;
       --green: #2e9e58
     }
 
@@ -182,7 +182,7 @@
       height: 124px;
       border-radius: 40px;
       background: var(--yellow);
-      color: #0b1624;
+      color: #08163d;
       border: 0
     }
 
@@ -193,7 +193,7 @@
       border-radius: 12px;
       cursor: pointer;
       background: var(--yellow);
-      color: #0b1624;
+      color: #08163d;
       padding: 13px 22px;
       touch-action: none
     }
@@ -215,7 +215,7 @@
       justify-content: safe center;
       text-align: center;
       padding: calc(env(safe-area-inset-top, 0px) + 20px) max(16px, env(safe-area-inset-right, 0px)) 20px max(16px, env(safe-area-inset-left, 0px));
-      background: #06101cf0
+      background: #071a4af2
     }
 
     #home {
@@ -261,7 +261,7 @@
 
     .seg button[aria-pressed=true] {
       background: var(--yellow);
-      color: #0b1624
+      color: #08163d
     }
 
     .ball {
@@ -307,7 +307,7 @@
       flex-direction: column;
       align-items: center;
       gap: 14px;
-      background: #101f34;
+      background: #0f2766;
       border: 1px solid #ffffff1f;
       border-radius: 22px;
       padding: 26px 22px;
@@ -339,13 +339,13 @@
     }
 
     #lgo {
-      background: #2f80ed;
+      background: #1f5cff;
       color: #fff
     }
 
     #lnew {
       background: none;
-      color: #6bb6ff;
+      color: #ff98a1;
       padding: 6px
     }
 
@@ -423,7 +423,7 @@
       height: 26px;
       flex: none;
       border-radius: 50%;
-      background: #2f80ed;
+      background: #1f5cff;
       display: grid;
       place-items: center;
       overflow: hidden;
@@ -540,8 +540,9 @@
     </div>
   </main>
   <section class="screen" id="welcome">
+    <div class="hero" aria-hidden="true"><canvas width="360" height="200"></canvas></div>
     <div class="card">
-      <div class="logo" aria-hidden="true">⚽</div>
+      
       <h1 id="wtitle"></h1>
       <button id="wreg" data-t="register"></button>
       <button id="wlog" class="alt" data-t="enter"></button>
@@ -551,8 +552,9 @@
     </div>
   </section>
   <section class="screen" id="login" hidden>
+    <div class="hero" aria-hidden="true"><canvas width="360" height="200"></canvas></div>
     <div class="card">
-      <div class="logo" aria-hidden="true">⚽</div>
+      
       <h1 id="ltitle"></h1>
       <p id="lsub"></p>
       <form id="lform" novalidate>
@@ -710,7 +712,98 @@
       const f = FORM[p.i], up = dir(p.t) < 0; let fy = hf ? Math.max(f[1], .53) : f[1];
       return {x: L + (up ? f[0] : 1 - f[0]) * (R - L), y: T + (up ? fy : 1 - fy) * (B - T)}
     }
-    function newMatch() {
+    let won = 0;
+/* ---------- магазин, скіни, бутси ---------- */
+const RAR=[['Uncommon','#4ade80',10,150,2],['Rare','#4cb3ff',8,400,4],['Epic','#b57bff',7,900,6],['Legendary','#ffb020',6,1800,9],['Mythic','#ff4d6d',5,3500,12],['Celestial','#9ff6ff',4,6000,16]];
+const NAMES={s:'Ліс,Трава,М’ята,Хвиля,Пісок,Граніт,Калина,Слива,Мідь,Туман,Океан,Сапфір,Крига,Лазур,Кобальт,Шторм,Глибина,Бриз,Аметист,Неон,Примара,Туманність,Фіолет,Містика,Кібер,Король,Золотий лев,Бурштин,Фенікс,Сонце,Титан,Дракон,Лава,Кривавий місяць,Демон,Хаос,Галактика,Ангел,Наднова,Всесвіт',
+b:'Паросток,Крок,Спринт,Росток,Вуж,Стежка,Заєць,Листок,Струмок,Камінь,Ластівка,Потік,Барс,Іній,Комета,Гарпун,Вітрило,Сокіл,Блискавка,Ультра,Фантом,Імпульс,Вольт,Плазма,Ракета,Меркурій,Золота нога,Гепард,Вогнехід,Зевс,Чемпіон,Метеор,Вулкан,Цербер,Пекельний удар,Буревій,Зоряний крок,Крила богів,Квазар,Вічність'};
+const ITEMS={s:[],b:[]};
+for(const k of['s','b']){const n=NAMES[k].split(',');let i=0;RAR.forEach((r,ri)=>{for(let j=0;j<r[2];j++,i++){const h=(i*47+(k==='b'?190:110))%360;ITEMS[k].push({id:i,n:n[i],ri,price:r[3]+j*Math.round(r[3]/20),c1:`hsl(${h},${ri>3?95:75}%,${ri===5?78:52}%)`,c2:`hsl(${(h+(ri>1?70:20))%360},80%,${ri>4?45:28}%)`,pat:(i+ri)%5,perk:k==='s'?(i%2?'coin':'sta'):['spd','shot','pass'][i%3],v:r[4]})}})}
+const PERK={sta:'витривалість',coin:'монети за матч',spd:'швидкість',shot:'сила удару',pass:'швидкість пасу'};
+let inv={coins:300,own:{s:[],b:[]},on:{s:null,b:null}};
+try{inv=Object.assign(inv,JSON.parse(localStorage.getItem('fm_shop')||'{}'))}catch(e){}
+const keep=()=>{try{localStorage.setItem('fm_shop',JSON.stringify(inv))}catch(e){}};
+const worn=k=>inv.on[k]==null?null:ITEMS[k][inv.on[k]];
+const bonus=(t,name)=>{if(t!==0||duo)return 0;let v=0;for(const k of['s','b']){const it=worn(k);if(it&&it.perk===name)v+=it.v}return v/100};
+
+/* ---------- футболіст ---------- */
+function figure(g,o){
+ const L=(x1,y1,x2,y2,w,col)=>{g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()};
+ const E=(x,y,a,b,col,r=0)=>{g.fillStyle=col;g.beginPath();g.ellipse(x,y,a,b,r,0,7);g.fill()};
+ const P=(pts,col)=>{g.fillStyle=col;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();g.fill()};
+ const sw=o.sw||0,sk=o.skin,shade='#00000030',side=o.side||1;
+ if(o.glow){const a=g.createRadialGradient(0,-17,2,0,-17,24);a.addColorStop(0,o.glow+'77');a.addColorStop(1,o.glow+'00');E(0,-17,22,25,a)}
+ for(const[s,ph]of[[-1,sw],[1,-sw]]){
+  const hx=s*2.6,fx=s*3.2+ph*4.5*o.dir,lift=Math.max(0,ph)*4.5,kx=s*3.1+ph*2.4*o.dir,ky=-8-lift*.5,fy=-1-lift;
+  L(hx,-14,kx,ky,4.2,sk);L(kx,ky,fx,fy,3.2,sk);
+  L(hx,-14,(hx+kx)/2,(-14+ky)/2,5,o.shorts);
+  L(kx+(fx-kx)*.25,ky+(fy-ky)*.25,fx,fy,3.6,o.sock);L(kx+(fx-kx)*.25-1.4,ky+(fy-ky)*.3,kx+(fx-kx)*.25+1.4,ky+(fy-ky)*.3,.9,'#fff');
+  E(fx+side*1.3,fy+1,3.4,1.9,o.boot);L(fx+side*.2,fy+.3,fx+side*3,fy+.8,.6,'#ffffffaa');L(fx-1.5,fy+3,fx+side*3,fy+3,.7,'#111')}
+ P([[-5.6,-18],[5.6,-18],[6,-11.5],[1.2,-11.8],[0,-14],[-1.2,-11.8],[-6,-11.5]],o.shorts);
+ for(const s of[-1,1]){const hx=o.up?s*4:s*8.6-s*sw*s,hy=o.up?-39:-16+s*sw*3.4,ex=s*8.4,ey=o.up?-33:-21+s*sw;
+  L(s*5.6,-27,ex,ey,3,sk);L(s*5.6,-27,(s*5.6+ex)/2,(-27+ey)/2,4.2,o.c1);L(ex,ey,hx,hy,2.5,sk);E(hx,hy,o.gk?2.5:1.4,o.gk?2.5:1.6,o.gk?'#f5f7fa':sk)}
+ const body=()=>{g.beginPath();g.moveTo(-6.8,-28);g.quadraticCurveTo(0,-31,6.8,-28);g.quadraticCurveTo(5,-22,4.8,-17);g.lineTo(-4.8,-17);g.quadraticCurveTo(-5,-22,-6.8,-28);g.closePath()};
+ g.save();body();g.fillStyle=o.c1;g.fill();body();g.clip();g.fillStyle=o.c2;
+ if(o.pat===1)for(const x of[-4.5,-.9,2.7])g.fillRect(x,-32,1.8,16);
+ if(o.pat===2)for(const y of[-27,-22.5])g.fillRect(-8,y,16,2);
+ if(o.pat===3)P([[-7,-30],[-2,-30],[7,-18],[2,-17]],o.c2);
+ if(o.pat===4)g.fillRect(0,-32,8,16);
+ const sh=g.createLinearGradient(-7,0,7,0);sh.addColorStop(0,'#ffffff2a');sh.addColorStop(.5,'#0000');sh.addColorStop(1,'#00000055');g.fillStyle=sh;g.fillRect(-8,-32,16,16);g.restore();
+ if(o.n){g.font='800 6.5px system-ui,sans-serif';g.textAlign='center';g.lineWidth=1.4;g.strokeStyle='#000a';g.strokeText(o.n,0,-21);g.fillStyle='#fff';g.fillText(o.n,0,-21)}
+ L(0,-30.5,0,-29,3,sk);L(-1.6,-29.3,1.6,-29.3,.8,shade);
+ E(-3.8,-34,1,1.4,sk);E(3.8,-34,1,1.4,sk);E(0,-34.3,3.9,4.6,sk);E(1.3,-34,2.4,4.2,'#00000018');
+ const h=o.hair,st=o.style%4;
+ if(o.away){E(0,-35,4.1,st===3?3:4,h);return}
+ g.fillStyle=h;g.beginPath();g.ellipse(0,-35.6,4.2,st===1?4:3.5,0,Math.PI,0);g.fill();
+ if(st===0)E(.8,-38.6,3.2,1.5,h,.25);
+ if(st===2){E(-3.6,-34.5,1.1,2.6,h);E(3.6,-34.5,1.1,2.6,h)}
+ for(const x of[-1.5,1.5]){L(x-.8,-35.3,x+.8,-35.4,.6,h);E(x,-34.2,.55,.65,'#1b1b1f')}
+ L(0,-33.8,.3,-32.6,.5,shade);L(-1.1,-31.4,1.1,-31.4,.6,'#7a3b36');
+ if(st===3){g.strokeStyle=h;g.lineWidth=1.3;g.beginPath();g.arc(0,-33,3.3,.35,Math.PI-.35);g.stroke()}
+}
+function look(t,gk,i){
+ const o={skin:['#f4cbaa','#e0a77d','#b97a50','#7c4a2e'][(i*3+t)%4],hair:['#1a1411','#4a2c17','#c9973f','#7a3014'][(i+t*2)%4],style:i+t,
+  c1:gk?(t?'#8b6cf0':'#2bb3e8'):t?'#e0263a':'#ffc928',c2:t?'#8f0f1d':'#c98a00',pat:t?1:0,shorts:t?'#f1f3f5':'#0a2472',sock:t?'#b31228':'#ffc928',boot:'#111318',gk,dir:0};
+ if(t===0){const s=worn('s'),b=worn('b');if(s&&!gk){o.c1=s.c1;o.c2=s.c2;o.pat=s.pat;o.sock=s.c2;o.shorts=s.pat%2?'#10151f':'#f4f6f8';if(s.ri>2)o.glow=RAR[s.ri][1]}if(b)o.boot=b.c1}
+ return o}
+function man(p){
+ const k=sc(p.y)*.9,X=sx(p.x,p.y),Y=sy(p.y),o=look(p.t,p.i===0,p.i);
+ oval(X+6*k,Y+2,12*k,3.6*k,'#0006');c.save();c.translate(X,Y);c.scale(k,k);
+ const moving=p.run-(p.was||0)>.05;p.was=p.run;p.anim=moving?8:(p.anim||0)-1;
+ o.sw=p.anim>0?Math.sin(p.run/4.5):0;o.dir=Math.abs(p.dx);o.side=p.dx<0?-1:1;o.away=p.dy<-.3;o.n=p.n;o.up=!!(set&&set.p===p&&set.type==='throw'||p.dive);
+ if(!(p.i===(me[p.t]||{}).i))o.glow=null;
+ if(p.slide>0){c.translate(-o.side*14,-4);c.rotate(-o.side*1.3);o.sw=.8}else if(p.dive){c.rotate((p.dive.x<p.x?-1:1)*1.1);c.translate(0,3)}
+ figure(c,o);
+ if(p.yc){c.fillStyle='#ffc928';c.fillRect(8,-40,3,4.5)}
+ c.restore()}
+
+/* ---------- головна сторінка і крамниця ---------- */
+let tab='s';
+const ICON=`<svg viewBox="0 0 200 200" role="img" aria-label="Футбольний матч"><defs><linearGradient id="ib" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#0b1c4a"/><stop offset=".6" stop-color="#14508a"/><stop offset=".61" stop-color="#2a9a50"/><stop offset="1" stop-color="#0f5a30"/></linearGradient><radialGradient id="bl" cx=".35" cy=".3"><stop stop-color="#fff"/><stop offset="1" stop-color="#9fb0c4"/></radialGradient><clipPath id="ic"><rect width="200" height="200" rx="44"/></clipPath></defs><g clip-path="url(#ic)"><rect width="200" height="200" fill="url(#ib)"/><path d="M38 122V62h124v60M38 82h124M38 102h124M62 62v60M86 62v60M110 62v60M134 62v60" stroke="#ffffff55" stroke-width="2" fill="none"/><path d="M-10 190Q40 170 82 118L112 150Q70 190 10 215Z" fill="#ffc928"/><path d="M5 200Q50 176 90 128" stroke="#ff6a3d" stroke-width="10" fill="none"/><circle cx="125" cy="105" r="54" fill="url(#bl)"/><path fill="#101a2c" d="M125 85l19 14-7 23h-24l-7-23zM125 52l15 5-15 11-15-11zM177 98l1 18-12 9-3-20zM73 98l14 7-3 20-12-9zM105 156l6-15h28l6 15-20 4z"/><path d="M125 85V68M144 99l19 6M137 122l12 19M113 122l-12 19M106 99l-19 6" stroke="#101a2c" stroke-width="3"/></g><rect x="3" y="3" width="194" height="194" rx="42" fill="none" stroke="#ffc928" stroke-width="6"/></svg>`;
+function buildHome(){
+ const h=$('home'),grid=document.createElement('div'),col=document.createElement('div'),art=document.createElement('div');
+ grid.id='hgrid';col.id='hcol';art.id='hart';art.innerHTML=ICON+'<b id="coins"></b>';
+ const shop=document.createElement('button');shop.id='shopbtn';shop.textContent='Shop';shop.onclick=()=>{renderShop();open('shop')};
+ $('duobtn').after(shop);col.append($('play'),$('duobtn'),shop,$('profilebtn'),$('menubtn'),$('logout'));grid.append(col,art);h.append(grid);
+ const d=document.createElement('div');d.className='screen';d.id='shop';d.hidden=true;
+ d.innerHTML='<div id="stop"><button id="sback" class="alt">Назад</button><b id="scoins"></b></div><div class="seg"><button data-k="s">Скіни</button><button data-k="b">Бутси</button></div><canvas id="prev" width="240" height="270" aria-label="Ваш гравець"></canvas><p id="smsg" role="status">Бонуси діють у соло. У грі вдвох лише вигляд.</p><div id="list"></div>';
+ document.body.append(d);SCREENS.push('shop');
+ $('sback').onclick=()=>{coinsUI();open('home')};
+ d.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{tab=b.dataset.k;renderShop()});
+ coinsUI()}
+const coinsUI=()=>{for(const id of['coins','scoins'])if($(id))$(id).textContent=inv.coins+' монет'};
+function renderShop(){
+ coinsUI();$('shop').querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===tab));
+ const g=$('prev').getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,240,270);g.setTransform(5.6,0,0,5.6,120,250);const o=look(0,false,9);o.n=10;figure(g,o);
+ const L=$('list');L.textContent='';let last=-1;
+ for(const it of ITEMS[tab]){const r=RAR[it.ri];
+  if(it.ri!==last){last=it.ri;const h=document.createElement('h2');h.textContent=r[0];h.style.color=r[1];L.append(h)}
+  const own=inv.own[tab].includes(it.id),on=inv.on[tab]===it.id,b=document.createElement('button');b.className='item';b.style.borderColor=r[1];
+  b.innerHTML=`<i style="background:linear-gradient(135deg,${it.c1} 55%,${it.c2} 55%)"></i><b>${it.n}</b><small>+${it.v}% ${PERK[it.perk]}</small><em>${on?'Одягнено ✓':own?'Одягнути':it.price+' монет'}</em>`;
+  b.onclick=()=>{if(!own){if(inv.coins<it.price){$('smsg').textContent=`Ще бракує ${it.price-inv.coins} монет. Зіграйте матч.`;return}inv.coins-=it.price;inv.own[tab].push(it.id)}inv.on[tab]=it.id;keep();$('smsg').textContent=`${it.n}: +${it.v}% ${PERK[it.perk]}`;const y=$('shop').scrollTop;renderShop();$('shop').scrollTop=y};
+  L.append(b)}}
+function reward(){const d=score[0]-score[1],best=duo?Math.abs(d):d;let n=(best>0?150:d===0?80:40)+25*(duo?score[0]+score[1]:score[0]);n=Math.round(n*(1+bonus(0,'coin')));inv.coins+=n;keep();coinsUI();return n}
+function newMatch() {
       score = [0, 0]; st = {shots: [0, 0], poss: [0, 0], fouls: [0, 0], yellow: [0, 0], red: [0, 0], corner: [0, 0], offside: [0, 0]};
       half = 1; time = 0; added = 0; card = null; msgT = 0; players = [];
       for (let t = 0; t < 2; t++)for (let i = 0; i < 11; i++)players.push({t, i, n: i + 1, x: 0, y: 0, dx: 0, dy: 1, cool: 0, lunge: 0, slide: 0, sta: 1, yc: 0, off: false, run: 0, hold: 0});
@@ -749,7 +842,7 @@
       const s = set && set.p === p ? set.type : null;
       const off = ['throw', 'corner', 'goalkick'].includes(s) ? null : offsideSet(p);
       ball.owner = null; ball.safe = 0; ball.last = p.t; ball.x = p.x + dx / d * 11; ball.y = p.y + dy / d * 11; ball.z = s === 'throw' ? 14 : 0;
-      ball.vx = dx / d * speed; ball.vy = dy / d * speed; ball.vz = vz; ball.off = off; ball.passed = type === 'pass' && s !== 'throw' ? p.t : s === 'throw' ? p.t : null; ball.feet = false; p.cool = .4;
+      speed *= 1 + bonus(p.t, type === 'pass' ? 'pass' : 'shot'); ball.vx = dx / d * speed; ball.vy = dy / d * speed; ball.vz = vz; ball.off = off; ball.passed = type === 'pass' && s !== 'throw' ? p.t : s === 'throw' ? p.t : null; ball.feet = false; p.cool = .4;
       if (s) {ball.taker = p; ball.noGoal = s === 'throw' || s === 'indirect'; set = null} else if (ball.taker !== p) {ball.taker = null; ball.noGoal = false}
     }
     function pass(p, vx, vy) {
@@ -821,7 +914,7 @@
     function foul(q, h, behind) {
       const t = q.t, fx = h.x, fy = h.y; st.fouls[t]++; added += .4;
       let label = 'foul', r = Math.random(), red = behind && r < .05 && q.i > 0;
-      if (!red && r < (behind ? .5 : .16)) {q.yc++; st.yellow[t]++; label = 'yellow'; card = {col: '#ffd23f', n: q.n, t: 2.2}; added += .3; if (q.yc > 1 && q.i > 0) red = true}
+      if (!red && r < (behind ? .5 : .16)) {q.yc++; st.yellow[t]++; label = 'yellow'; card = {col: '#ffc928', n: q.n, t: 2.2}; added += .3; if (q.yc > 1 && q.i > 0) red = true}
       if (red) {q.off = true; st.red[t]++; label = 'red'; card = {col: '#e5484d', n: q.n, t: 2.6}; added += .7}
       const pen = inArea(t, fx, fy);
       setPiece(pen ? 'penalty' : 'direct', h.t, fx, fy, pen ? 'pen' : label)
@@ -851,7 +944,7 @@
     }
     function move(p, tx, ty, sp, dt) {
       const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy); if (d < 2) return;
-      const s = Math.min(d, sp * (.72 + .28 * p.sta) * dt); p.x += dx / d * s; p.y += dy / d * s; p.dx = dx / d; p.dy = dy / d; p.run += s; p.sta = Math.max(.3, p.sta - s * sp * .0000022)
+      const s = Math.min(d, sp * (.72 + .28 * p.sta) * (1 + bonus(p.t, 'spd')) * dt); p.x += dx / d * s; p.y += dy / d * s; p.dx = dx / d; p.dy = dy / d; p.run += s; p.sta = Math.max(.3, p.sta - s * sp * .0000022 * (1 - bonus(p.t, 'sta') * 2))
     }
     function think(p, chasers, dt) {
       const o = ball.owner, own = ownY(p.t), d = dir(p.t);
@@ -972,7 +1065,7 @@
           for (const p of team(t)) p.sta = Math.min(1, p.sta + .25)
         }
       }
-      else {state = 'end'; record()}
+      else {state = 'end'; record(); won = reward()}
       show(state)
     }
     /* ---------- pseudo-3D view ---------- */
@@ -984,7 +1077,7 @@
     function makeBackground() {
       let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
       const [tex, g] = mk(W * 2, H * 2);
-      for (let i = 0; i < 12; i++) {g.fillStyle = i % 2 ? '#2c7a34' : '#38903d'; g.fillRect(0, i * 45, W, 45)}
+      for (let i = 0; i < 12; i++) {g.fillStyle = i % 2 ? '#23803a' : '#2b9645'; g.fillRect(0, i * 45, W, 45)}
       for (let i = 0; i < 26000; i++) {g.fillStyle = ['#ffffff12', '#0000001c', '#b7d96a1c', '#0b3d1430'][i & 3]; g.fillRect(r() * W, r() * H, .7, 1 + r() * 2)}
       for (const y of [T + 20, B - 20, H / 2]) {const w = g.createRadialGradient(W / 2, y, 2, W / 2, y, 46); w.addColorStop(0, '#8a7a3c44'); w.addColorStop(1, '#8a7a3c00'); g.fillStyle = w; g.fillRect(W / 2 - 46, y - 46, 92, 92)}
       const line = '#f4f7f2d0'; g.strokeStyle = line; g.fillStyle = line; g.lineWidth = 1.8;
@@ -996,12 +1089,12 @@
       }
       ring(L, T, 7, 0, 1.57); ring(R, T, 7, 1.57, 3.14); ring(R, B, 7, 3.14, 4.71); ring(L, B, 7, 4.71, 6.28);
       const [bg, b] = mk(W * 2, H * 2);
-      b.fillStyle = '#101a28'; b.fillRect(0, 0, W, H);
-      b.fillStyle = '#246b30'; b.fillRect(0, TOP - 8, W, H);
+      b.fillStyle = '#081637'; b.fillRect(0, 0, W, H);
+      b.fillStyle = '#1c6b31'; b.fillRect(0, TOP - 8, W, H);
       /* stands and crowd */
       for (let y = 3; y < TOP - 12; y += 4.2)for (let x = 0; x < W; x += 3.6) {b.fillStyle = ['#d9b79a', '#c33b3f', '#e9c53a', '#3b6fc3', '#e8ecf2', '#2a3446', '#2a3446'][r() * 7 | 0]; b.fillRect(x + r(), y + r(), 2.6, 3)}
       const shade = b.createLinearGradient(0, 0, 0, TOP); shade.addColorStop(0, '#000b'); shade.addColorStop(1, '#0002'); b.fillStyle = shade; b.fillRect(0, 0, W, TOP - 10);
-      for (let i = 0; i < 6; i++) {b.fillStyle = ['#0d47a1', '#b71c1c', '#111827'][i % 3]; b.fillRect(i * 60, TOP - 13, 59, 11); b.fillStyle = '#fff'; b.font = '700 7px Inter,system-ui,sans-serif'; b.textAlign = 'center'; b.fillText(['FAIR PLAY', 'FOOTBALL', 'RESPECT'][i % 3], i * 60 + 30, TOP - 5)}
+      for (let i = 0; i < 6; i++) {b.fillStyle = ['#6d3bd1', '#e8591a', '#111827'][i % 3]; b.fillRect(i * 60, TOP - 13, 59, 11); b.fillStyle = '#fff'; b.font = '700 7px Inter,system-ui,sans-serif'; b.textAlign = 'center'; b.fillText(['FAIR PLAY', 'FOOTBALL', 'RESPECT'][i % 3], i * 60 + 30, TOP - 5)}
       for (let y = 0; y < H; y += 2)b.drawImage(tex, 0, y * 3, W * 3, 6, sx(0, y), sy(y), W * sc(y), sy(y + 2) - sy(y) + .7);
       for (const x of [40, 320]) {const l = b.createRadialGradient(x, 0, 4, x, 0, 230); l.addColorStop(0, '#ffffff55'); l.addColorStop(.25, '#ffffff14'); l.addColorStop(1, '#ffffff00'); b.fillStyle = l; b.fillRect(0, 0, W, H)}
       const v = b.createRadialGradient(W / 2, H / 2, 160, W / 2, H / 2, 390); v.addColorStop(0, '#0000'); v.addColorStop(1, '#0007'); b.fillStyle = v; b.fillRect(0, 0, W, H);
@@ -1025,41 +1118,6 @@
       for (const [a, b] of [[fl, tl], [fr, tr_], [tl, tr_]]) {seg(a[0], a[1], b[0], b[1], 4, '#9aa3ad'); seg(a[0], a[1], b[0], b[1], 2.6, '#fff')}
     }
     const SKIN = ['#e3b08a', '#b97a50', '#70452c', '#efc7a6'], HAIR = ['#24170e', '#0e0e10', '#7a5228', '#c9a15a'];
-    function man(p) {
-      const gk = p.i === 0, k = sc(p.y) * .9, X = sx(p.x, p.y), Y = sy(p.y);
-      const shirt = gk ? (p.t ? ['#a78bfa', '#5b3fb8'] : ['#67d3ff', '#1678a8']) : p.t ? ['#ff5a60', '#9d141c'] : ['#ffe36b', '#d19a00'];
-      const shorts = p.t ? '#f1f3f5' : '#14315c', sock = p.t ? '#b3121b' : '#ffd23f', skin = SKIN[(p.i * 3 + p.t) % 4], hair = HAIR[(p.i + p.t * 2) % 4];
-      oval(X + 5 * k, Y + 1, 10 * k, 3.2 * k, '#0005');
-      c.save(); c.translate(X, Y); c.scale(k, k);
-      const side = p.dx < 0 ? -1 : 1, away = p.dy < 0;
-      if (p.slide > 0) {
-        c.scale(side, 1); c.translate(0, -3); seg(-20, 3, -9, 2, 3, '#ffffff40');
-        seg(2, 0, 13, 3, 4, skin); seg(9, 2, 14, 3, 4, sock); seg(1, -2, 8, -6, 4, skin); seg(8, -6, 11, 0, 3.5, sock); oval(15, 3, 3, 1.8, '#111');
-        seg(-2, -1, 3, 0, 7, shorts); seg(-9, -6, -2, -1, 9, shirt[0]); seg(-9, -5, -14, 2, 2.6, skin); oval(-12, -11, 3.6, 3.8, skin); oval(-12.6, -12.6, 3.7, 2.8, hair)
-      }
-      else {
-        const moving = p.run - (p.was || 0) > .05; p.was = p.run; if (moving) p.anim = 8; else p.anim = (p.anim || 0) - 1;
-        const sw = p.anim > 0 ? Math.sin(p.run / 4.5) : 0;
-        if (p.dive) {c.rotate((p.dive.x < p.x ? -1 : 1) * 1.1); c.translate(0, 3)}
-        for (const [s, ph] of [[-1, sw], [1, -sw]]) {
-          const fx = s * 3 + ph * 4 * Math.abs(p.dx), fy = -Math.max(0, ph) * 4, kx = s * 2.8 + ph * 2 * Math.abs(p.dx), ky = -6 + fy * .5;
-          seg(s * 2.5, -11, kx, ky, 3.4, skin); seg(kx, ky, fx, fy - 1, 3, sock); oval(fx + side * 1.2, fy, 2.8, 1.6, '#0d0f13')
-        }
-        poly([[-5, -14], [5, -14], [5.6, -8.5], [1, -9], [0, -11], [-1, -9], [-5.6, -8.5]], shorts);
-        const throwing = set && set.p === p && set.type === 'throw' || p.dive;
-        for (const s of [-1, 1]) {
-          const hx = throwing ? s * 3 : s * 7.5 - s * sw * s, hy = throwing ? -33 : -15 + s * sw * 3;
-          seg(s * 5, -23, s * 6.8, throwing ? -28 : -19, 3.2, shirt[1]); seg(s * 6.8, throwing ? -28 : -19, hx, hy, 2.4, skin); if (gk) oval(hx, hy, 2.2, 2.2, '#f5f7fa')
-        }
-        const g = c.createLinearGradient(-6, -24, 6, -14); g.addColorStop(0, shirt[0]); g.addColorStop(1, shirt[1]);
-        poly([[-6.2, -24], [-2.2, -25.5], [2.2, -25.5], [6.2, -24], [4.8, -13.5], [-4.8, -13.5]], g);
-        c.fillStyle = p.t ? '#fff' : '#14315c'; c.font = '800 6.5px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText(p.n, 0, -17);
-        seg(0, -26.5, 0, -25, 2.6, skin); oval(0, -29.5, 3.7, 4.1, skin);
-        if (away) oval(0, -30.4, 3.9, 3.6, hair); else {oval(0, -32, 3.9, 2.3, hair); oval(-1.4, -29.6, .5, .6, '#222'); oval(1.4, -29.6, .5, .6, '#222')}
-      }
-      if (p.yc) {c.fillStyle = '#ffd23f'; c.fillRect(7, -32, 3, 4.5)}
-      c.restore()
-    }
     function drawBall() {
       const k = sc(ball.y), X = sx(ball.x, ball.y), z = ball.z, Y = sy(ball.y) - z * k, r = (3.8 + z * .035) * k;
       oval(X + z * .2, sy(ball.y) + 1, 4 * k, 1.7 * k, '#0007');
@@ -1067,7 +1125,7 @@
       const a = (ball.x + ball.y) / 9; oval(X + Math.cos(a) * r * .25, Y - r + Math.sin(a) * r * .25, r * .34, r * .34, '#14181e');
       for (let i = 0; i < 3; i++) {const b = a + i * 2.1; oval(X + Math.cos(b) * r * .75, Y - r + Math.sin(b) * r * .75, r * .17, r * .17, '#14181e')}
     }
-    function banner(text, y) {c.font = '800 28px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.lineWidth = 6; c.lineJoin = 'round'; c.strokeStyle = '#07101c'; c.strokeText(text, W / 2, y, W - 20); c.fillStyle = '#ffd23f'; c.fillText(text, W / 2, y, W - 20)}
+    function banner(text, y) {c.font = '800 28px Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.lineWidth = 6; c.lineJoin = 'round'; c.strokeStyle = '#07101c'; c.strokeText(text, W / 2, y, W - 20); c.fillStyle = '#ffc928'; c.fillText(text, W / 2, y, W - 20)}
     const put = (id, v) => {if ($(id).textContent !== v) $(id).textContent = v};
     /* camera follows the ball over a pitch larger than the screen */
     const ZOOM = 1, cam = {x: W / 2, y: H / 2};
@@ -1079,7 +1137,7 @@
       const k = .14, w = W * k, h = H * k, x = W - w - 6, y = H - h - 40;
       c.fillStyle = '#06101cb0'; c.fillRect(x, y, w, h); c.strokeStyle = '#ffffff70'; c.lineWidth = .8; c.strokeRect(x + L * k, y + T * k, (R - L) * k, (B - T) * k);
       c.beginPath(); c.moveTo(x + L * k, y + h / 2); c.lineTo(x + R * k, y + h / 2); c.stroke();
-      for (const p of on()) oval(x + p.x * k, y + p.y * k, 1.7, 1.7, isMe(p) ? '#fff' : p.t ? '#ff5a60' : '#ffd23f');
+      for (const p of on()) oval(x + p.x * k, y + p.y * k, 1.7, 1.7, isMe(p) ? '#fff' : p.t ? '#ff6673' : '#ffc928');
       oval(x + ball.x * k, y + ball.y * k, 1.5, 1.5, '#7dffb0')
     }
     function draw() {
@@ -1087,11 +1145,11 @@
       c.drawImage(background, 0, 0, W, H);
       goalFrame(T, 1);
       for (const t of [0, 1]) {
-        const m = me[t]; if (!human(t) || !m || m.off) continue; const col = duo ? (t ? '#ff8a8f' : '#ffe36b') : '#fff';
+        const m = me[t]; if (!human(t) || !m || m.off) continue; const col = duo ? (t ? '#ff98a1' : '#ffe36b') : '#fff';
         c.strokeStyle = col; c.lineWidth = 1.8; c.beginPath(); c.ellipse(sx(m.x, m.y), sy(m.y), 11, 5, 0, 0, 7); c.stroke();
         const X = sx(m.x, m.y), Y = sy(m.y) - 36 * sc(m.y); poly([[X - 4, Y - 5], [X + 4, Y - 5], [X, Y]], col);
         c.fillStyle = '#0008'; c.fillRect(X - 11, Y - 11, 22, 3); c.fillStyle = m.sta > .55 ? '#4ade80' : '#ff9f43'; c.fillRect(X - 11, Y - 11, 22 * m.sta, 3);
-        if (charge[t] !== null) {const pw = power(t); c.fillStyle = '#0009'; c.fillRect(X - 15, sy(m.y) + 7, 30, 5); c.fillStyle = pw > .8 ? '#ff5a60' : '#ffd23f'; c.fillRect(X - 15, sy(m.y) + 7, 30 * pw, 5)}
+        if (charge[t] !== null) {const pw = power(t); c.fillStyle = '#0009'; c.fillRect(X - 15, sy(m.y) + 7, 30, 5); c.fillStyle = pw > .8 ? '#ff6673' : '#ffc928'; c.fillRect(X - 15, sy(m.y) + 7, 30 * pw, 5)}
       }
       const things = on().map(p => ({y: p.y, f: () => man(p)})); things.push({y: ball.y + .5, f: drawBall}); things.sort((a, b) => a.y - b.y).forEach(o => o.f());
       goalFrame(B, -1);
@@ -1122,7 +1180,7 @@
       else if (kind === 'end') {
         $('title').textContent = duo && score[0] !== score[1] ? nickOf(score[0] > score[1] ? 0 : 1) + ' ' + tr('pwins') : tr(score[0] > score[1] ? 'win' : score[0] < score[1] ? 'lose' : 'draw');
         const tot = st.poss[0] + st.poss[1] || 1, p = Math.round(st.poss[0] / tot * 100), row = (n, k) => `<br>${tr(n)}: ${st[k][0]} : ${st[k][1]}`;
-        $('text').innerHTML = `${tr('score')} ${score[0]} : ${score[1]}<br>${tr('poss')}: ${p}% : ${100 - p}%` + row('shots', 'shots') + row('corners', 'corner') + row('offsides', 'offside') + row('fouls', 'fouls') + row('yellows', 'yellow') + row('reds', 'red'); $('go').textContent = tr('again')
+        $('text').innerHTML = `+${won} монет<br>${tr('score')} ${score[0]} : ${score[1]}<br>${tr('poss')}: ${p}% : ${100 - p}%` + row('shots', 'shots') + row('corners', 'corner') + row('offsides', 'offside') + row('fouls', 'fouls') + row('yellows', 'yellow') + row('reds', 'red'); $('go').textContent = tr('again')
       }
       else {$('title').textContent = tr('pausedT'); $('text').textContent = score[0] + ' : ' + score[1]; $('go').textContent = tr('resume')}
       open('over')
@@ -1151,12 +1209,12 @@
       $('hello').textContent = user ? tr('hi') + ', ' + user.nick + '!' : ''; face($('bigface'), user && user.avatar);
       $('wtitle').textContent = second ? tr('p2t') : tr('title'); $('wback').hidden = !second;
       $('ltitle').textContent = (second ? tr('p2t') + ': ' : '') + tr(mode === 'reg' ? 'regT' : 'enter'); $('lsub').textContent = mode === 'reg' ? tr('note') : '';
-      $('lgo').textContent = tr(mode === 'reg' ? 'create' : 'enter')
+      $('lgo').textContent = tr(mode === 'reg' ? 'create' : 'enter'); $('lback').hidden = !second; if ($('lswitch')) $('lswitch').textContent = tr(mode === 'reg' ? 'enter' : 'register')
     }
     function ask(m) {mode = m; $('nick').value = ''; $('code').value = ''; $('lerr').textContent = ''; names(); open('login')}
-    function welcome(isSecond) {second = isSecond; names(); open('welcome')}
+    function welcome(isSecond) {second = isSecond; ask('reg')}
     $('wreg').onclick = () => ask('reg'); $('wlog').onclick = () => ask('log'); $('wback').onclick = () => {second = false; open('home')};
-    $('lback').onclick = () => {names(); open('welcome')};
+    $('lback').onclick = () => {second = false; names(); open('home')};
     $('lform').onsubmit = e => {
       e.preventDefault(); const code = $('code').value, nick = $('nick').value.trim(), err = k => $('lerr').textContent = tr(k);
       let u = find(nick);
@@ -1250,9 +1308,78 @@
     addEventListener('keyup', e => {keys[e.code] = false; if (e.code in KICK) let_go(KICK[e.code])});
     addEventListener('blur', release);
     function loop(now) {const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; if (!paused) step(dt); draw(); requestAnimationFrame(loop)}
-    newMatch(); state = 'start'; applyLang(); open('welcome'); requestAnimationFrame(loop);
-  </script>
+    newMatch(); state = 'start'; applyLang(); ask('reg'); requestAnimationFrame(loop);
+  
+buildHome();
 
-</body>
+{const sw=document.createElement('button');sw.type='button';sw.id='lswitch';sw.className='alt';sw.textContent=tr('enter');sw.onclick=()=>ask(mode==='reg'?'log':'reg');
+$('lform').after(sw);sw.after($('wlangs'));
+const cv=document.querySelector('#login .hero canvas'),g=cv.getContext('2d');cv.width=720;cv.height=400;
+const R=92,N=R*2,off=document.createElement('canvas');off.width=off.height=N;const og=off.getContext('2d'),img=og.createImageData(N,N),f=(1+Math.sqrt(5))/2,faces=[];
+const add=(x,y,z,d,p)=>{const l=Math.hypot(x,y,z)*d;faces.push([x/l,y/l,z/l,p])};
+for(const a of[-1,1])for(const b of[-f,f]){add(0,a,b,2.327,1);add(a,b,0,2.327,1);add(b,0,a,2.327,1)}
+for(const a of[-1,1])for(const b of[-1,1]){for(const c of[-1,1])add(a,b,c,2.267,0);add(0,a/f,b*f,2.267,0);add(a/f,b*f,0,2.267,0);add(b*f,0,a/f,2.267,0)}
+const ax=[.35,.25,.9].map((v,i,a)=>v/Math.hypot(...a));
+function ball(t){const C=Math.cos(t),S=Math.sin(t),D=img.data,[u,v,w]=ax;
+ for(let j=0,p=0;j<N;j++)for(let i=0;i<N;i++,p+=4){const x=(i+.5-R)/R,y=(j+.5-R)/R,q=x*x+y*y;if(q>1){D[p+3]=0;continue}
+  const z=Math.sqrt(1-q),k=(u*x+v*y+w*z)*(1-C),X=x*C-(v*z-w*y)*S+u*k,Y=y*C-(w*x-u*z)*S+v*k,Z=z*C-(u*y-v*x)*S+w*k;
+  let m=-9,n=-9,pt=0;for(const F of faces){const d=F[0]*X+F[1]*Y+F[2]*Z;const e=d/(F[3]?1.0265:1);if(e>m){n=m;m=e;pt=F[3]}else if(e>n)n=e}
+  const lit=Math.max(0,-.45*x-.6*y+.66*z),spec=Math.pow(lit,28)*110,seam=m-n<.0035;
+  const base=seam?70:pt?30:238,sh=.28+.78*lit;
+  D[p]=base*sh+spec;D[p+1]=base*sh+spec;D[p+2]=(base+(pt?14:6))*sh+spec;D[p+3]=Math.min(255,(1-Math.sqrt(q))*R*255)}
+ og.putImageData(img,0,0)}
+const bg=g.createLinearGradient(0,0,0,400);bg.addColorStop(0,'#04102f');bg.addColorStop(.5,'#1f5cff');bg.addColorStop(.5,'#1c6b31');bg.addColorStop(1,'#35a94e');
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;let drawn=false;
+function frame(ms){requestAnimationFrame(frame);if($('login').hidden||(still&&drawn))return;drawn=true;
+ const x=still?360:(ms*.13)%(720+N*2)-N;g.fillStyle=bg;g.fillRect(0,0,720,400);
+ for(let i=0;i<8;i+=2){g.fillStyle='#ffffff10';g.fillRect(i*90,200,90,200)}
+ g.fillStyle='#ffffffaa';g.fillRect(0,352,720,4);
+ g.save();g.translate(x+14,342);g.scale(1,.2);const sd=g.createRadialGradient(0,0,8,0,0,110);sd.addColorStop(0,'#000b');sd.addColorStop(1,'#0000');g.fillStyle=sd;g.fillRect(-110,-110,220,220);g.restore();
+ ball(x/R);g.drawImage(off,x-R,342-N+6)}
+requestAnimationFrame(frame)}
+const open0=open;open=id=>{open0(id);try{history.replaceState(null,'',id==='welcome'||id==='login'?'#login':location.pathname+location.search)}catch(e){}};
+
+
+</script>
+
+<style>
+#home>:not(#hgrid){display:none}
+#hgrid{display:grid;grid-template-columns:minmax(130px,220px) minmax(0,260px);gap:20px;align-items:center;width:min(100%,520px)}
+#hcol{display:flex;flex-direction:column;gap:10px}#hcol button{width:100%}
+#hart{display:flex;flex-direction:column;align-items:center;gap:12px;font-size:18px;color:var(--yellow)}#hart svg{width:100%;filter:drop-shadow(0 16px 24px #000a)}
+#hart::before{content:'Футбольний матч';color:#fff;font-weight:900;font-size:24px}
+#shopbtn{background:linear-gradient(90deg,#9ff6ff,#b57bff,#ffb020)}
+#shop{justify-content:flex-start}#stop{display:flex;justify-content:space-between;align-items:center;width:min(100%,440px);color:var(--yellow)}#stop button{width:auto}
+#prev{width:120px;height:135px;min-height:0;flex:none}
+#list{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:min(100%,440px)}#list h2{grid-column:1/-1;margin:8px 0 0;text-align:left;font-size:18px}
+#list .item{width:auto;display:flex;flex-direction:column;align-items:center;gap:3px;background:var(--panel);color:var(--fg);border:2px solid;padding:10px 6px;touch-action:manipulation}
+.item i{width:38px;height:24px;border-radius:8px}.item small{color:var(--mute);font-weight:500}.item em{font-style:normal;color:var(--yellow)}
+</style>
+<style>
+#home{background:radial-gradient(circle at 80% 15%,#1f5cff66,transparent 45%),radial-gradient(circle at 10% 90%,#ffc92844,transparent 45%),#071a4a}
+#welcome,#login{padding:0;gap:0;justify-content:flex-start;background:#f4f8ff;color:#08163d}
+#welcome:not([hidden]),#login:not([hidden]){display:flex}
+.hero{width:100%;flex:none;background:linear-gradient(#04102f,#1f5cff 50%,#1c6b31 50%,#35a94e);display:flex;justify-content:center;padding-top:env(safe-area-inset-top,0px)}
+.hero canvas{width:min(100%,360px);height:auto;min-height:0;border-radius:0}
+#welcome .card,#login .card{background:none;border:0;box-shadow:none;width:min(100%,360px);padding:24px 20px}
+#welcome .card h1,#login .card h1{font-size:30px;font-weight:900}
+#login #lsub,#login label{color:#4a5d8f}
+#login input{background:#fff;color:#08163d;border:2px solid #b9ccf5}
+#welcome .alt,#login .alt,#welcome .seg button[aria-pressed=false]{background:#dce7ff;color:#08163d}
+#login #lgo{background:#ffc928;color:#08163d}#login #lerr{color:#c2255c}
+</style><style>
+.screen button{min-height:52px;border-radius:14px;font-weight:900;font-size:16px;background:linear-gradient(#ffe063,#ffbc0a);color:#08163d;box-shadow:0 5px 0 #a86f00,0 10px 18px #0005;transition:transform .08s,box-shadow .08s}
+.screen button:active{transform:translateY(4px);box-shadow:0 1px 0 #a86f00}
+.screen .alt,.screen .seg button[aria-pressed=false]{background:linear-gradient(#2a63e8,#1a45b5);color:#fff;box-shadow:0 5px 0 #0d2769,0 10px 18px #0004}
+#hcol{gap:14px}#hcol button{display:flex;align-items:center;gap:12px;text-align:left;padding:8px 14px}
+#hcol button::before{font-size:24px}#play::before{content:'⚽'}#duobtn::before{content:'👥'}#shopbtn::before{content:'🛒'}#profilebtn::before{content:'👤'}#menubtn::before{content:'⚙️'}#logout::before{content:'🚪'}
+#hcol #play{min-height:76px;font-size:22px}#hcol #shopbtn{background:linear-gradient(#fff,#cfe0ff);box-shadow:0 5px 0 #6c8ccc}
+#shop #list .item{box-shadow:0 4px 0 #0006;background:#123079}
+#splash{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:14px;padding:0 20px calc(env(safe-area-inset-bottom,0px) + 36px);background:#071a4a;cursor:pointer}
+#splash canvas{position:absolute;inset:0;width:100%;height:100%;min-height:0;object-fit:cover;border-radius:0}
+#splash>:not(canvas){position:relative}
+#splash h1{margin:0;font-size:clamp(40px,13vw,72px);line-height:.95;font-weight:900;font-style:italic;text-align:center;color:#fff;text-shadow:0 5px 0 #1f5cff,0 12px 24px #000}
+#splash button{width:min(100%,280px);min-height:58px;font-size:20px;border-radius:16px;background:linear-gradient(#ffe063,#ffbc0a);color:#08163d;box-shadow:0 6px 0 #a86f00}
+</style></body>
 
 </html>
