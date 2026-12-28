@@ -697,7 +697,7 @@
     const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
     /* 4-4-2 for a team attacking up: x, y as pitch fractions */
     const FORM = [[.5, .96], [.15, .77], [.38, .8], [.62, .8], [.85, .77], [.15, .55], [.38, .58], [.62, .58], [.85, .55], [.38, .38], [.62, .38]];
-    const human = t => t === 0 || duo, isMe = p => human(p.t) && me[p.t] === p;
+    const human = t => t === 0 || duo, isMe = p => human(p.t) && me[p.t] === p || !!net && net.mode === 'coop' && p === mate;
     let players, ball, score, st, half, time, added, state = 'start', me = [null, null], duo = false, freeze = 0, set = null, msg = '', msgT = 0, card = null, last = 0, joy = null;
     const keys = {};
     /* direction of attack: teams change ends at half time */
@@ -712,7 +712,7 @@
       const f = FORM[p.i], up = dir(p.t) < 0; let fy = hf ? Math.max(f[1], .53) : f[1];
       return {x: L + (up ? f[0] : 1 - f[0]) * (R - L), y: T + (up ? fy : 1 - fy) * (B - T)}
     }
-    let won = 0;
+    let won = 0, netTick = () => {}, netLabels = () => {};
 /* ---------- магазин, скіни, бутси ---------- */
 const RAR=[['Uncommon','#4ade80',10,150,2],['Rare','#4cb3ff',8,400,4],['Epic','#b57bff',7,900,6],['Legendary','#ffb020',6,1800,9],['Mythic','#ff4d6d',5,3500,12],['Celestial','#9ff6ff',4,6000,16]];
 const NAMES={s:'Ліс,Трава,М’ята,Хвиля,Пісок,Граніт,Калина,Слива,Мідь,Туман,Океан,Сапфір,Крига,Лазур,Кобальт,Шторм,Глибина,Бриз,Аметист,Неон,Примара,Туманність,Фіолет,Містика,Кібер,Король,Золотий лев,Бурштин,Фенікс,Сонце,Титан,Дракон,Лава,Кривавий місяць,Демон,Хаос,Галактика,Ангел,Наднова,Всесвіт',
@@ -802,7 +802,7 @@ function renderShop(){
   b.innerHTML=`<i style="background:linear-gradient(135deg,${it.c1} 55%,${it.c2} 55%)"></i><b>${it.n}</b><small>+${it.v}% ${PERK[it.perk]}</small><em>${on?'Одягнено ✓':own?'Одягнути':it.price+' монет'}</em>`;
   b.onclick=()=>{if(!own){if(inv.coins<it.price){$('smsg').textContent=`Ще бракує ${it.price-inv.coins} монет. Зіграйте матч.`;return}inv.coins-=it.price;inv.own[tab].push(it.id)}inv.on[tab]=it.id;keep();$('smsg').textContent=`${it.n}: +${it.v}% ${PERK[it.perk]}`;const y=$('shop').scrollTop;renderShop();$('shop').scrollTop=y};
   L.append(b)}}
-function reward(){const d=score[0]-score[1],best=duo?Math.abs(d):d;let n=(best>0?150:d===0?80:40)+25*(duo?score[0]+score[1]:score[0]);n=Math.round(n*(1+bonus(0,'coin')));inv.coins+=n;keep();coinsUI();return n}
+function reward(){let d=score[0]-score[1];if(net&&net.role==='guest'&&net.mode==='vs')d=-d;const best=duo&&!net?Math.abs(d):d;let n=(best>0?150:d===0?80:40)+25*(duo&&!net?score[0]+score[1]:net&&net.role==='guest'&&duo?score[1]:score[0]);n=Math.round(n*(1+bonus(0,'coin')));inv.coins+=n;keep();coinsUI();return n}
 function newMatch() {
       score = [0, 0]; st = {shots: [0, 0], poss: [0, 0], fouls: [0, 0], yellow: [0, 0], red: [0, 0], corner: [0, 0], offside: [0, 0]};
       half = 1; time = 0; added = 0; card = null; msgT = 0; players = [];
@@ -921,13 +921,14 @@ function newMatch() {
     }
     /* ---------- players ---------- */
     function input(t) {
+      if (t === 1 && net && net.role === 'host') return rin.v;
       const k = n => keys[n] ? 1 : 0, wasd = !duo || t === 0, arr = !duo || t === 1;
       let x = (wasd && k('KeyD') || arr && k('ArrowRight') ? 1 : 0) - (wasd && k('KeyA') || arr && k('ArrowLeft') ? 1 : 0),
         y = (wasd && k('KeyS') || arr && k('ArrowDown') ? 1 : 0) - (wasd && k('KeyW') || arr && k('ArrowUp') ? 1 : 0);
       const st_ = stick[t]; if (st_ && Math.hypot(st_.x, st_.y) > .18) {x = st_.x; y = st_.y}
       const d = Math.hypot(x, y); return d ? {x: x / d, y: y / d} : null
     }
-    const sprinting = t => sprintBtn[t] || (t === 0 ? keys.ShiftLeft || keys.KeyL || !duo && keys.ShiftRight : keys.ShiftRight);
+    const sprinting = t => net && net.role === 'host' && t === 1 ? rin.s : sprintBtn[t] || (t === 0 ? keys.ShiftLeft || keys.KeyL || !duo && keys.ShiftRight : keys.ShiftRight);
     function act(t, shot, pw) {
       if (state !== 'play' || freeze > 0 || !human(t)) return;
       let m = me[t]; const v = input(t) || {x: m.dx, y: m.dy};
@@ -994,7 +995,7 @@ function newMatch() {
       }
       ball.safe -= dt;
       const o = ball.owner; if (o) st.poss[o.t] += dt;
-      for (const t of [0, 1]) {if (!human(t)) continue; if (o && o.t === t) me[t] = o; else {const n = near(team(t).filter(p => p.i), ball)[0]; if (!input(t) && dist(n, ball) + 40 < dist(me[t], ball)) me[t] = n} }
+      for (const t of [0, 1]) {if (!human(t)) continue; if (o && o.t === t) {if (o !== mate) me[t] = o} else {const n = near(team(t).filter(p => p.i && p !== mate), ball)[0]; if (!input(t) && dist(n, ball) + 40 < dist(me[t], ball)) me[t] = n} }
       const chasers = []; for (let t = 0; t < 2; t++) {if (o && o.t === t) continue; const l = near(team(t).filter(p => p.i && !isMe(p)), ball); chasers.push(l[0]); if (t && !duo) chasers.push(l[1], l[2])}
       const before = ball;
       for (const p of on()) {
@@ -1002,8 +1003,8 @@ function newMatch() {
         if (p.dive) {move(p, p.dive.x, p.dive.y, 130, dt); if (ball.owner || Math.hypot(ball.vx, ball.vy) < 60) p.dive = null; continue}
         if (p.lunge > 0) {p.lunge -= dt; p.x += p.dx * 190 * dt; p.y += p.dy * 190 * dt}
         else if (isMe(p)) {
-          const v = input(p.t);
-          if (v) {const fast = sprinting(p.t) && p.sta > .35, s = (ball.owner === p ? 86 : 100) * (fast ? 1.35 : 1) * (.72 + .28 * p.sta); if (fast) p.sta = Math.max(.3, p.sta - dt * .035); p.x += v.x * s * dt; p.y += v.y * s * dt; p.dx = v.x; p.dy = v.y; p.run += s * dt; p.sta = Math.max(.3, p.sta - dt * .004)}
+          const v = p === mate ? rin.v : input(p.t);
+          if (v) {const fast = (p === mate ? rin.s : sprinting(p.t)) && p.sta > .35, s = (ball.owner === p ? 86 : 100) * (fast ? 1.35 : 1) * (.72 + .28 * p.sta); if (fast) p.sta = Math.max(.3, p.sta - dt * .035); p.x += v.x * s * dt; p.y += v.y * s * dt; p.dx = v.x; p.dy = v.y; p.run += s * dt; p.sta = Math.max(.3, p.sta - dt * .004)}
           else if (ball.owner !== p) move(p, ball.x, ball.y, 86, dt)
         }
         else think(p, chasers, dt);
@@ -1151,6 +1152,7 @@ function newMatch() {
         c.fillStyle = '#0008'; c.fillRect(X - 11, Y - 11, 22, 3); c.fillStyle = m.sta > .55 ? '#4ade80' : '#ff9f43'; c.fillRect(X - 11, Y - 11, 22 * m.sta, 3);
         if (charge[t] !== null) {const pw = power(t); c.fillStyle = '#0009'; c.fillRect(X - 15, sy(m.y) + 7, 30, 5); c.fillStyle = pw > .8 ? '#ff6673' : '#ffc928'; c.fillRect(X - 15, sy(m.y) + 7, 30 * pw, 5)}
       }
+      if (mate && net) {c.strokeStyle = '#7ff3ff'; c.lineWidth = 2; c.beginPath(); c.ellipse(sx(mate.x, mate.y), sy(mate.y), 11, 5, 0, 0, 7); c.stroke()}
       const things = on().map(p => ({y: p.y, f: () => man(p)})); things.push({y: ball.y + .5, f: drawBall}); things.sort((a, b) => a.y - b.y).forEach(o => o.f());
       goalFrame(B, -1);
       c.restore(); if (ZOOM > 1) minimap();
@@ -1307,10 +1309,85 @@ function newMatch() {
     });
     addEventListener('keyup', e => {keys[e.code] = false; if (e.code in KICK) let_go(KICK[e.code])});
     addEventListener('blur', release);
-    function loop(now) {const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; if (!paused) step(dt); draw(); requestAnimationFrame(loop)}
+    function loop(now) {const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; netTick(); if (net && net.role === 'guest') {if (msgT < 0) msgT = 0} else if (!paused || net) step(dt); draw(); netLabels(); requestAnimationFrame(loop)}
     newMatch(); state = 'start'; applyLang(); ask('reg'); requestAnimationFrame(loop);
   
 buildHome();
+/* ---------- гра по коду ---------- */
+let net=null,mate=null,roomApi=null;
+const rin={v:null,s:false,sh:0,pa:0};
+const claudeRoom=(window.claude&&window.claude.use)?window.claude.use('room').then(r=>roomApi=r).catch(()=>null):Promise.resolve(null);
+{
+const mk=(id,html)=>{const d=document.createElement('div');d.className='screen';d.id=id;d.hidden=true;d.innerHTML=html;document.body.append(d);SCREENS.push(id)};
+mk('modes','<h1>Як граємо?</h1><button id="msolo">⚽ Грати соло</button><button id="mcoop">🤝 Удвох в одній команді</button><button id="mvs">⚔️ Один проти одного</button><button class="alt" id="mback">Назад</button>');
+mk('lobby','<h1 id="lbt"></h1><button id="mkcode">Створити код</button><b id="code4"></b><p>або зайди по коду друга</p><input id="jcode" inputmode="numeric" maxlength="4" placeholder="Код з 4 цифр" aria-label="Код гри"><button id="join">Зайти по коду</button><p id="lbmsg" role="status"></p><button class="alt" id="lbback">Назад</button>');
+const msg=t=>$('lbmsg').textContent=t;
+let mode='vs',attempt=0;
+const nick=()=>(user&&user.nick)||'Гравець';
+function leave(){attempt++;const n=net;net=null;mate=null;duo=false;Object.assign(rin,{v:null,s:false,sh:0,pa:0});if(n){n.room.leave().catch(()=>{})}$('go').hidden=false;$('mkcode').disabled=$('join').disabled=false;$('code4').textContent=''}
+async function connect(code){
+ await claudeRoom;if(!roomApi)throw new Error('Гра по коду тут недоступна. Відкрийте артефакт у claude.ai під своїм акаунтом.');
+ return roomApi.join('fm-'+code)}
+const other=role=>net&&net.room.peers().find(p=>!p.sameTab&&p.presence.role===role&&(!net.peer||p.peer===net.peer));
+$('play').onclick=()=>open('modes');
+$('msolo').onclick=()=>{leave();showKeys();open('keys')};
+const lobby=m=>{leave();mode=m;$('lbt').textContent=m==='vs'?'Один проти одного':'В одній команді';msg('');open('lobby')};
+$('mcoop').onclick=()=>lobby('coop');$('mvs').onclick=()=>lobby('vs');
+$('mback').onclick=()=>open('home');$('lbback').onclick=()=>{leave();open('modes')};
+$('mkcode').onclick=async()=>{leave();const my=attempt,code=String(Math.floor(1000+Math.random()*9000));$('mkcode').disabled=$('join').disabled=true;msg('Створюю…');
+ try{const room=await connect(code);if(my!==attempt){room.leave();return}net={role:'host',mode,room};await room.presence({role:'host',mode,nick:nick(),h:null});$('code4').textContent=code;msg('Скажи цей код другу. Чекаємо…');
+  const wait=setInterval(()=>{if(my!==attempt)return clearInterval(wait);const g=other('guest');if(!g)return;clearInterval(wait);net.peer=g.peer;duo=mode==='vs';rival=duo?{nick:String(g.presence.nick||'Друг').slice(0,12),avatar:'⚽',num:10}:null;start();document.body.classList.remove('duo')},250)
+ }catch(e){leave();msg(e.message||'Не вдалося створити гру.')}};
+$('join').onclick=async()=>{const code=$('jcode').value.trim();if(!/^\d{4}$/.test(code))return msg('Введи 4 цифри.');leave();const my=attempt;$('mkcode').disabled=$('join').disabled=true;msg('Шукаю гру…');
+ try{const room=await connect(code);if(my!==attempt){room.leave();return}net={role:'guest',room,mode:'vs',seen:'',shown:''};let n=0;
+  const wait=setInterval(()=>{if(my!==attempt)return clearInterval(wait);const h=other('host');
+   if(!h){if(++n>32){clearInterval(wait);leave();msg('Гру з таким кодом не знайдено.')}return}
+   clearInterval(wait);net.peer=h.peer;net.mode=h.presence.mode==='coop'?'coop':'vs';duo=net.mode==='vs';user&&0;rival=duo?{nick:nick(),avatar:'⚽',num:10}:null;newMatch();set=null;state='play';paused=false;names();open(null);
+   room.presence({role:'guest',nick:nick()}).catch(()=>{})},250)
+ }catch(e){leave();msg(e.message||'Не вдалося зайти.')}};
+/* ходи гостя */
+const mine=()=>net.mode==='vs'?me[1]:mate;
+const send=p=>net.room.presence(p).catch(()=>{});
+const press0=press,let0=let_go,tap0=tap;let shots=0,passes=0;
+press=t=>{if(net&&net.role==='guest'){if(t===0)charge[0]=performance.now()}else press0(t)};
+let_go=t=>{if(net&&net.role==='guest'){if(t!==0||charge[0]===null)return;const pw=power(0);charge[0]=null;send({sh:[++shots,pw]})}else let0(t)};
+tap=t=>{if(net&&net.role==='guest'){if(t===0)send({pa:++passes})}else tap0(t)};
+function mateAct(shot,pw){
+ if(state!=='play'||freeze>0||set||!mate)return;const m=mate,v=rin.v||{x:m.dx,y:m.dy};
+ if(ball.owner===m)shot?shoot(m,v.x,pw):pass(m,v.x,v.y);
+ else if(shot){if(m.cool<=0&&m.lunge<=0){m.lunge=m.slide=.32;m.cool=.9}}
+ else{const l=near(team(0).filter(p=>p.i&&p!==m&&p!==me[0]),ball);if(l[0])mate=l[0]}}
+netTick=()=>{
+ if(!net||!net.peer)return;
+ const o=other(net.role==='host'?'guest':'host');
+ if(!o){leave();state='start';document.body.classList.remove('duo');names();open('lobby');msg('Друг вийшов з гри.');return}
+ const q=o.presence;
+ if(net.role==='host'){
+  const v=q.v;rin.v=Array.isArray(v)&&isFinite(v[0])&&isFinite(v[1])&&Math.hypot(v[0],v[1])>0?{x:v[0]/Math.hypot(v[0],v[1]),y:v[1]/Math.hypot(v[0],v[1])}:null;rin.s=!!q.s;
+  if(net.mode==='coop'&&(!mate||mate.off||mate===me[0]||!players.includes(mate)))mate=near(team(0).filter(p=>p.i&&p!==me[0]),ball)[0];
+  const fire=(shot,pw)=>net.mode==='vs'?act(1,shot,pw):mateAct(shot,pw);
+  if(Array.isArray(q.sh)&&q.sh[0]>rin.sh){rin.sh=q.sh[0];fire(true,clamp(+q.sh[1]||0,0,1))}
+  if(q.pa>rin.pa){rin.pa=q.pa;fire(false)}
+  const now=performance.now();if(now-(net.sent||0)<50)return;net.sent=now;const I=p=>players.indexOf(p);
+  send({h:{p:players.map(p=>[Math.round(p.x),Math.round(p.y),Math.round(p.dx*9),Math.round(p.dy*9),Math.round(p.run),p.slide>0?1:0,p.off?1:0,p.n,Math.round(p.sta*99),p.yc]),
+   b:[Math.round(ball.x),Math.round(ball.y),Math.round(ball.z),I(ball.owner)],me:[I(me[0]),I(me[1])],m:I(mate),sc:score,tm:Math.round(time),hf:half,ad:added,st,s:paused?'pause':state,msg,mt:msgT>0?1:0,subs}})
+ }else{
+  const i=input(0),s=!!(sprintBtn[0]||keys.ShiftLeft||keys.ShiftRight||keys.KeyL),out=JSON.stringify([i?[+i.x.toFixed(2),+i.y.toFixed(2)]:null,s]);
+  if(out!==net.seen){net.seen=out;send({v:JSON.parse(out)[0],s})}
+  const h=q.h;if(!h)return;
+  h.p.forEach((a,k)=>{const p=players[k];if(p)[p.x,p.y,p.dx,p.dy,p.run,p.slide,p.off,p.n,p.sta,p.yc]=[a[0],a[1],a[2]/9,a[3]/9,a[4],a[5],!!a[6],a[7],a[8]/99,a[9]]});
+  [ball.x,ball.y,ball.z]=h.b;ball.owner=players[h.b[3]]||null;me=[players[h.me[0]]||me[0],players[h.me[1]]||me[1]];mate=players[h.m]||null;
+  score=h.sc;time=h.tm;half=h.hf;added=h.ad;st=h.st;subs=String(h.subs||'').replace(/[<>&]/g,'');msg=String(h.msg);msgT=h.mt;board();
+  if(net.mode==='vs')$('usname').textContent=String(q.nick||'Друг').slice(0,12);state=h.s==='pause'?'play':h.s;
+  if(h.s!==net.shown){net.shown=h.s;if(h.s==='break'||h.s==='end'){if(h.s==='end')won=reward();show(h.s);if(h.s==='end'&&net.mode==='vs')$('title').textContent=tr(score[1]>score[0]?'win':score[1]<score[0]?'lose':'draw');$('go').hidden=true}else{$('go').hidden=false;open(null)}}
+ }};
+netLabels=()=>{if(!net||net.role!=='guest')return;const has=ball.owner&&ball.owner===mine();$('a').textContent=tr(has?'pass':'sw');$('b').textContent=tr(has?'shoot':'tackle')};
+for(const id of['quit','logout'])$(id).addEventListener('click',leave);
+/* нова головна */
+const side=document.createElement('div');side.id='side';side.append($('profilebtn'),$('logout'));$('home').append(side);
+$('duobtn').remove();const m=$('menubtn');m.removeAttribute('data-t');m.textContent='Налаштування';
+$('hgrid').prepend($('hart'));$('hcol').append($('play'),$('shopbtn'),m);
+}
 
 {const sw=document.createElement('button');sw.type='button';sw.id='lswitch';sw.className='alt';sw.textContent=tr('enter');sw.onclick=()=>ask(mode==='reg'?'log':'reg');
 $('lform').after(sw);sw.after($('wlangs'));
@@ -1380,6 +1457,12 @@ const open0=open;open=id=>{open0(id);try{history.replaceState(null,'',id==='welc
 #splash>:not(canvas){position:relative}
 #splash h1{margin:0;font-size:clamp(40px,13vw,72px);line-height:.95;font-weight:900;font-style:italic;text-align:center;color:#fff;text-shadow:0 5px 0 #1f5cff,0 12px 24px #000}
 #splash button{width:min(100%,280px);min-height:58px;font-size:20px;border-radius:16px;background:linear-gradient(#ffe063,#ffbc0a);color:#08163d;box-shadow:0 6px 0 #a86f00}
+</style><style>
+#hgrid{grid-template-columns:minmax(110px,200px) minmax(0,280px)}#hcol button{min-height:78px;font-size:20px}#hcol #play{min-height:104px;font-size:30px}
+#home>#side{display:flex;gap:10px;position:absolute;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px)}
+#home #side button{width:auto;min-height:36px;font-size:12px;padding:6px 12px}
+#modes button{min-height:80px;width:min(100%,340px);font-size:20px}
+#hcol #menubtn{font-size:15px;gap:6px;padding:8px 10px}#code4{font-size:52px;letter-spacing:.2em;color:var(--yellow);min-height:1em}#jcode{width:min(100%,260px);text-align:center;font-size:22px}
 </style></body>
 
 </html>
