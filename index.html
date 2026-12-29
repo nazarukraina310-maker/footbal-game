@@ -1577,12 +1577,15 @@ async function load(){
  await lib();const ev=new Map();
  const res=await Promise.all(RELAYS.map(u=>relay(u,['REQ','q',{kinds:[30078],'#t':[TAG],limit:500}],e=>{if(NostrTools.verifyEvent(e))ev.set(e.id,e)})));
  if(!res.some(Boolean)&&!ev.size)throw new Error('Сервери клубів не відповідають. Спробуй пізніше.');
- const clubs=new Map(),joins=[];
+ const own=new Map(),joins=new Map(),clubs=new Map();clubs.gone=new Set();
  for(const e of[...ev.values()].sort((a,b)=>a.created_at-b.created_at)){let d;try{d=JSON.parse(e.content)}catch(x){continue}
   if(!d||!str(d.nick,12))continue;
-  if(d.type==='club'&&str(d.name,20)&&!clubs.has(d.key))clubs.set(d.key,{name:str(d.name,20),motto:str(d.motto,50),logo:str(d.logo,60000),m:[str(d.nick,12)]});
-  else if(d.type==='join')joins.push(d)}
- for(const j of joins){const k=clubs.get(j.key),n=str(j.nick,12);if(k&&k.m.length<20&&!k.m.includes(n))k.m.push(n)}
+  if(d.type==='club'&&str(d.name,20)){const g=own.get(d.key)||new Map(),o=g.get(e.pubkey);g.set(e.pubkey,{d,pk:e.pubkey,born:Math.min(o?o.born:Infinity,Number(d.born)||e.created_at)});own.set(d.key,g)}
+  else if(d.type==='join')joins.set(d.key+'|'+e.pubkey,d)}
+ for(const[key,g]of own){const{d,pk,born}=[...g.values()].sort((a,b)=>a.born-b.born)[0];
+  if(d.deleted){clubs.gone.add(key);continue}
+  clubs.set(key,{name:str(d.name,20),motto:str(d.motto,50),logo:str(d.logo,60000),m:[str(d.nick,12)],pk,born})}
+ for(const j of joins.values()){const k=clubs.get(j.key),n=str(j.nick,12);if(!j.left&&k&&k.m.length<20&&!k.m.includes(n))k.m.push(n)}
  return clubs}
 async function send(d){
  await lib();let hex=localStorage.getItem('fm_nk');
@@ -1592,15 +1595,35 @@ async function send(d){
  if(!res.some(Boolean))throw new Error('Не вдалося зберегти. Спробуй пізніше.')}
 let busy=false;
 const run=async fn=>{if(busy||!user)return;busy=true;try{await fn()}catch(e){say(e.message)}busy=false};
-$('cmake').onclick=()=>run(async()=>{const t=user.team||{};if(!t.name)return say('Спочатку натисни «Створити команду» й дай їй назву.');say('Створюю…');
+const one='Ти вже в клубі. Спочатку вийди з нього або видали його.';
+$('cmake').onclick=()=>run(async()=>{if(user.club_)return say(one);const t=user.team||{};if(!t.name)return say('Спочатку натисни «Створити команду» й дай їй назву.');say('Створюю…');
  const code=String(crypto.getRandomValues(new Uint32Array(1))[0]%900000+100000),key='c'+hash(code);
- await send({type:'club',key,nick:user.nick,name:t.name,motto:t.motto||'',logo:t.logo||''});
- user.club_={key,code};save();say(`Клуб створено! Код для друзів: ${code}`)});
-$('cjoin').onclick=()=>run(async()=>{const code=$('ccode').value.trim();if(!/^\d{6}$/.test(code))return say('Введи 6 цифр.');say('Шукаю…');
+ await send({type:'club',key,nick:user.nick,born:Math.floor(Date.now()/1000),name:t.name,motto:t.motto||'',logo:t.logo||''});
+ user.club_={key,code};save();await mineView();say(`Клуб створено! Код для друзів: ${code}`)});
+$('cjoin').onclick=()=>run(async()=>{if(user.club_)return say(one);const code=$('ccode').value.trim();if(!/^\d{6}$/.test(code))return say('Введи 6 цифр.');say('Шукаю…');
  const key='c'+hash(code),k=(await load()).get(key);if(!k)return say('Клубу з таким кодом немає.');
- if(k.m.includes(user.nick)){user.club_={key,code};save();return say(`Ти в клубі «${k.name}»!`)}
- if(k.m.length>=20)return say('У клубі вже 20 гравців.');
- await send({type:'join',key,nick:user.nick});user.club_={key,code};save();say(`Ти в клубі «${k.name}»!`)});
+ if(!k.m.includes(user.nick)){if(k.m.length>=20)return say('У клубі вже 20 гравців.');await send({type:'join',key,nick:user.nick})}
+ user.club_={key,code};save();await mineView();say(`Ти в клубі «${k.name}»!`)});
+let cur=null,elogo='',sure=false;
+const isAdmin=k=>{const hex=localStorage.getItem('fm_nk');return!!(k&&hex&&window.NostrTools&&k.m[0]===user.nick&&k.pk===NostrTools.getPublicKey(Uint8Array.from(hex.match(/../g),x=>parseInt(x,16))))};
+const forget=t=>{delete user.club_;cur=null;save();show();say(t)};
+function show(){const mine=user&&user.club_,adm=isAdmin(cur);sure=false;
+ for(const id of['cmake','cjoin'])$(id).hidden=!!mine;$('ccode').parentElement.hidden=!!mine;
+ $('cinfo').textContent=mine?(cur?`${cur.name} (${cur.m.length}/20): ${cur.m.map((n,i)=>i?n:n+' (адмін)').join(', ')}. Код: ${mine.code}`:`Код твого клубу: ${mine.code}`):'';
+ $('cedit_').hidden=$('cdel').hidden=!adm;$('cleave').hidden=!mine||!cur||adm;$('cdel').textContent='🗑️ Видалити клуб'}
+async function mineView(){cur=null;show();const mine=user&&user.club_;if(!mine)return;
+ try{const all=await load();if(all.gone.has(mine.key))return forget('Адміністратор видалив цей клуб.');cur=all.get(mine.key)||null;show();say(cur?'':'Клуб поки не знайдено. Відкрий «Мій клуб» ще раз.')}catch(e){say(e.message)}}
+const extra=(id,t,fn)=>{const b=document.createElement('button');b.id=id;b.textContent=t;b.onclick=fn;$('cback').before(b)};
+{const p=document.createElement('p');p.id='cinfo';$('cmsg').before(p)}
+screen('cedit','<h1>Редагувати клуб</h1><div class="face big" id="elogo"></div><label class="file">Логотип<input id="efile" type="file" accept="image/*"></label><label class="file">Назва<input id="ename" maxlength="20"></label><label class="file">Гасло<input id="emotto" maxlength="50"></label><p id="emsg" role="status"></p><button id="esave">Зберегти</button><button class="alt" id="eback">Назад</button>');
+const publish=more=>send({type:'club',key:user.club_.key,nick:user.nick,born:cur.born,name:cur.name,motto:cur.motto,logo:cur.logo,...more});
+extra('cedit_','✏️ Редагувати клуб',()=>{elogo=cur.logo;face($('elogo'),elogo.startsWith('data:image/')?elogo:'🛡️');$('ename').value=cur.name;$('emotto').value=cur.motto;$('emsg').textContent='';open('cedit')});
+extra('cdel','🗑️ Видалити клуб',()=>{if(!sure){sure=true;$('cdel').textContent='Натисни ще раз, щоб видалити назавжди';return}run(async()=>{if(!isAdmin(cur))return;say('Видаляю…');await publish({deleted:true,logo:''});forget('Клуб видалено.')})});
+extra('cleave','🚪 Вийти з клубу',()=>run(async()=>{say('Виходжу…');await send({type:'join',key:user.club_.key,nick:user.nick,left:true});forget('Ти вийшов з клубу.')}));
+$('efile').onchange=e=>{const f=e.target.files[0];if(!f)return;const i=new Image();i.onload=()=>{const k=document.createElement('canvas');k.width=k.height=80;const m=Math.min(80/i.width,80/i.height);k.getContext('2d').drawImage(i,(80-i.width*m)/2,(80-i.height*m)/2,i.width*m,i.height*m);elogo=k.toDataURL();face($('elogo'),elogo);URL.revokeObjectURL(i.src)};i.src=URL.createObjectURL(f)};
+$('esave').onclick=async()=>{const name=$('ename').value.trim();if(!name||!isAdmin(cur))return $('emsg').textContent='Потрібна назва клубу.';$('emsg').textContent='Зберігаю…';
+ try{await publish({name,motto:$('emotto').value.trim(),logo:elogo});open('club');await mineView()}catch(e){$('emsg').textContent=e.message}};
+$('eback').onclick=()=>open('club');
 async function list(){
  const L=$('alist'),note=$('amsg');L.textContent='';note.textContent='Завантажую…';
  try{const all=[...(await load())].map(([key,v])=>({...v,key}));note.textContent=all.length?'':'Клубів ще немає.';
@@ -1608,7 +1631,7 @@ async function list(){
    const t=document.createElement('div');for(const[tag,v]of[['b',`${k.name} (${m.length}/20)`],['i',k.motto||''],['small',m.join(', ')]]){const e=document.createElement(tag);e.textContent=v;t.append(e)}d.append(f,t);if(user&&user.club_&&user.club_.key===k.key){d.onclick=()=>enter('chat');d.style.cursor='pointer';d.style.outline='2px solid #ffc928'}L.append(d)}
  }catch(e){note.textContent=e.message}}
 const add=(id,t,fn)=>{const b=document.createElement('button');b.id=id;b.textContent=t;b.onclick=fn;$('menubtn').before(b)};
-add('clubbtn','🤝 Мій клуб',()=>{const k=user&&user.club_;say(k?`Код твого клубу: ${k.code}`:'');open('club')});
+add('clubbtn','🤝 Мій клуб',()=>{say('');open('club');mineView()});
 add('clubsbtn','🌍 Всі клуби',()=>{open('clubs');list()});
 /* чат клубу (зашифрований кодом клубу) і готовність до матчу */
 screen('room','<h1 id="rname">Грати з клубом</h1><p id="rready" role="status"></p><button id="ryes">✅ Я готовий</button><button id="rbot" disabled>🤖 Клуб проти роботів</button><button id="rvs" disabled>⚔️ Клуб проти гравця</button><button class="alt" id="rback">Назад</button>');
@@ -1622,12 +1645,12 @@ function paint(){if(!club||!club.name||$('room').hidden)return;const now=Date.no
 function render(){const L=$('rlog');L.textContent='';for(const m of msgs.sort((a,b)=>a.t-b.t).slice(-80)){const d=document.createElement('div'),who=document.createElement('div'),av=document.createElement('span'),n=document.createElement('b');
  d.className='msg'+(user&&m.nick===user.nick?' my':'');who.className='who';av.className='av';
  if(m.av.startsWith('data:image/')){const i=document.createElement('img');i.src=m.av;i.alt='';av.append(i)}else av.textContent=m.av.slice(0,4);
- n.textContent=m.nick;who.append(av,n);d.append(who);
+ n.textContent=club&&m.pk===club.pk?`${m.nick} · адмін`:m.nick;who.append(av,n);d.append(who);
  if(m.img){const i=document.createElement('img');i.className='pic';i.src=m.img;i.alt='картинка';i.onload=()=>L.scrollTop=L.scrollHeight;d.append(i)}else d.append(document.createTextNode(m.text));L.append(d)}L.scrollTop=L.scrollHeight}
 async function got(e){if(seen.has(e.id)||!NostrTools.verifyEvent(e))return;seen.add(e.id);
  try{const[iv,data]=e.content.split('.'),d=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un(iv)},aes,un(data))));const nick=str(d.nick,12);
   if(d.type==='ready'){ready[nick]=Math.max(ready[nick]||0,e.created_at);paint();return}
-  const img=str(d.img,60000);msgs.push({t:e.created_at,nick,text:str(d.text,300),img:img.startsWith('data:image/jpeg')?img:'',av:str(d.av,6000)});render()}catch(x){}}
+  const img=str(d.img,60000);msgs.push({pk:e.pubkey,t:e.created_at,nick,text:str(d.text,300),img:img.startsWith('data:image/jpeg')?img:'',av:str(d.av,6000)});render()}catch(x){}}
 function listen(url){const ws=new WebSocket(url);ws.onopen=()=>ws.send(JSON.stringify(['REQ','c',{kinds:[7420],'#t':['ukrfm-'+key],limit:80}]));
  ws.onmessage=m=>{try{const d=JSON.parse(m.data);if(d[0]==='EVENT')got(d[2]);else if(d[0]==='OK'&&!d[2])note('Один із серверів не прийняв повідомлення.')}catch(x){}};return ws}
 async function post(d){
@@ -1642,7 +1665,7 @@ async function enter(id='chat'){const mine=user&&user.club_;open(id);$('rlog').t
  try{await lib();key=mine.key;aes=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',new TextEncoder().encode('ukrfm:'+mine.code)),'AES-GCM',false,['encrypt','decrypt']);
   club={name:'Мій клуб',motto:'',logo:'',m:[user.nick]};socks=RELAYS.map(listen);
   socks.forEach(w=>w.addEventListener('open',()=>{if(id==='chat')note('')}));
-  let full=false;const refresh=async()=>{const c=(await load().catch(()=>null))?.get(key);if(c){club=c;full=true;$('hname').textContent=$('rname').textContent=c.name;if(id==='room')paint()}else if(id==='room')note('Завантажую список гравців…')};
+  let full=false;const refresh=async()=>{const all=await load().catch(()=>null),c=all?.get(key);if(all?.gone.has(key)){quit();delete user.club_;save();return note('Адміністратор видалив цей клуб.')}if(c){club=c;full=true;render();$('hname').textContent=$('rname').textContent=c.name;if(id==='room')paint()}else if(id==='room')note('Завантажую список гравців…')};
   refresh();let n=0;timer=setInterval(()=>{if($(id).hidden)return quit();if(full&&id==='room')paint();if(++n%6===0)refresh()},5000)
  }catch(e){note(e.message)}}
 $('ryes').onclick=()=>club&&post({type:'ready'});
@@ -1735,6 +1758,7 @@ body.duo #stick{pointer-events:auto}
 #chat .msg{align-self:flex-start;max-width:80%;margin:0;background:#ffffff18;border-radius:14px;padding:8px 10px}#chat .msg.my{align-self:flex-end;background:#2b6cff55}.who{display:flex;gap:6px;align-items:center;margin-bottom:4px}
 .av{width:26px;height:26px;border-radius:50%;background:#8ea4c0;display:grid;place-items:center;overflow:hidden;font-size:15px;flex:none}.av img{width:100%;height:100%;object-fit:cover}#chat .msg .pic{display:block;max-width:100%;border-radius:8px}
 .cbar input#rtext{flex:1;min-width:0;height:48px;font-size:16px;box-sizing:border-box}.cpic{font-size:26px;width:44px;text-align:center;cursor:pointer;flex:none}
+#club [hidden]{display:none!important}
 </style></body>
 
 </html>
