@@ -1540,6 +1540,22 @@ function portrait(g,o,bd,br,ns,mo,hs){
   for(let i=-24;i<=24;i+=8)P(`M${i}-52q4 5 3 11`,'#ffffff22',1.2)}
  g.restore()}
 
+/* ---------- більше деталей гравцям ---------- */
+{const f1=figure;figure=(g,o)=>{
+ g.fillStyle='#0004';g.beginPath();g.ellipse(3,0,11,3,0,0,7);g.fill();f1(g,o);
+ const L=(d,col,w)=>{g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';g.stroke(new Path2D(d))};g.save();g.scale(o.w||1,1);
+ if(!o.sw){L('M-3.4-9.5h1.6M1.8-9.5h1.6','#0003',.8);L('M-3.6-5h2M1.6-5h2','#fff9',.7);L('M-4.6-18l-.6 3.6M4.6-18l.6 3.6','#fff8',.6)}
+ if(!o.up){L('M-2.2-32.4Q0-30.6 2.2-32.4',o.c2,.9);if(!o.away){g.fillStyle='#fff';g.fillRect(2,-29.5,2,2.2)}}
+ g.restore()};
+ const p1=portrait;portrait=(g,o,...a)=>{p1(g,o,...a);g.save();g.translate(265,112);
+  const P=(d,col,w)=>{g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';g.stroke(new Path2D(d))};
+  for(const x of[-16,16]){P(`M${x-9}-12Q${x}-18 ${x+9}-12`,'#0005',1.4);P(`M${x-7}-2Q${x} 1 ${x+7}-2`,'#0003',1)}
+  P('M-1-10L-2 8','#ffffff40',2.4);P('M-9 37Q0 41 9 37','#ffffff30',2);P('M-5 43Q0 45 5 43','#0003',1.5);P('M-26 6q6 6 12 4M26 6q-6 6-12 4','#ffffff22',3);
+  g.fillStyle='#0002';for(let i=0;i<70;i++)g.fillRect((i*37%64)-32,(i*53%70)-30,.8,.8);
+  P('M-22 60Q0 78 22 60',o.c2,4);g.restore()}}
+/* кожен гравець трохи відрізняється */
+{const l1=look;look=(t,gk,i)=>{const o=l1(t,gk,i);if(o.br===undefined){const n=(i*7+t*3)%11;Object.assign(o,{br:n%3,ns:(n>>1)%3,bd:[0,0,1,0,2,0,1,0,3,0,4][n],w:[.94,1,1.07][(n+i)%3]})}return o}}
+
 /* ---------- клуби ---------- */
 {
 const screen=(id,h)=>{const d=document.createElement('div');d.className='screen';d.id=id;d.hidden=true;d.innerHTML=h;document.body.append(d);SCREENS.push(id)};
@@ -1579,18 +1595,55 @@ $('cmake').onclick=()=>run(async()=>{const t=user.team||{};if(!t.name)return say
  user.club_={key,code};save();say(`Клуб створено! Код для друзів: ${code}`)});
 $('cjoin').onclick=()=>run(async()=>{const code=$('ccode').value.trim();if(!/^\d{6}$/.test(code))return say('Введи 6 цифр.');say('Шукаю…');
  const key='c'+hash(code),k=(await load()).get(key);if(!k)return say('Клубу з таким кодом немає.');
- if(k.m.includes(user.nick))return say('Гравець із таким ніком уже в клубі.');
+ if(k.m.includes(user.nick)){user.club_={key,code};save();return say(`Ти в клубі «${k.name}»!`)}
  if(k.m.length>=20)return say('У клубі вже 20 гравців.');
- await send({type:'join',key,nick:user.nick});say(`Ти в клубі «${k.name}»!`)});
+ await send({type:'join',key,nick:user.nick});user.club_={key,code};save();say(`Ти в клубі «${k.name}»!`)});
 async function list(){
  const L=$('alist'),note=$('amsg');L.textContent='';note.textContent='Завантажую…';
- try{const all=[...(await load()).values()];note.textContent=all.length?'':'Клубів ще немає.';
+ try{const all=[...(await load())].map(([key,v])=>({...v,key}));note.textContent=all.length?'':'Клубів ще немає.';
   for(const k of all){const m=k.m,d=document.createElement('div');d.className='club';const f=document.createElement('div');f.className='face';face(f,typeof k.logo==='string'&&k.logo.startsWith('data:image/')?k.logo:'🛡️');
-   const t=document.createElement('div');for(const[tag,v]of[['b',`${k.name} (${m.length}/20)`],['i',k.motto||''],['small',m.join(', ')]]){const e=document.createElement(tag);e.textContent=v;t.append(e)}d.append(f,t);L.append(d)}
+   const t=document.createElement('div');for(const[tag,v]of[['b',`${k.name} (${m.length}/20)`],['i',k.motto||''],['small',m.join(', ')]]){const e=document.createElement(tag);e.textContent=v;t.append(e)}d.append(f,t);if(user&&user.club_&&user.club_.key===k.key){d.onclick=enter;d.style.cursor='pointer';d.style.outline='2px solid #ffc928'}L.append(d)}
  }catch(e){note.textContent=e.message}}
 const add=(id,t,fn)=>{const b=document.createElement('button');b.id=id;b.textContent=t;b.onclick=fn;$('menubtn').before(b)};
 add('clubbtn','🤝 Мій клуб',()=>{const k=user&&user.club_;say(k?`Код твого клубу: ${k.code}`:'');open('club')});
 add('clubsbtn','🌍 Всі клуби',()=>{open('clubs');list()});
+/* чат клубу (зашифрований кодом клубу) і готовність до матчу */
+screen('room','<h1 id="rname">Клуб</h1><p id="rready" role="status"></p><button id="ryes">✅ Я готовий</button><button id="rbot" disabled>🤖 Клуб проти роботів</button><button id="rvs" disabled>⚔️ Клуб проти гравця</button><div id="rlog"></div><label class="file">Повідомлення<input id="rtext" maxlength="300"></label><button id="rsend">Надіслати</button><label class="file">Картинка<input id="rfile" type="file" accept="image/*"></label><button class="alt" id="rback">Назад</button>');
+let socks=[],aes=null,club=null,key='',seen=new Set(),ready={},msgs=[],timer=0;
+const b64=u=>{let s='';for(const b of u)s+=String.fromCharCode(b);return btoa(s)},un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const note=t=>$('rready').textContent=t;
+function paint(){if(!club)return;const now=Date.now()/1000,ok=club.m.filter(n=>ready[n]>now-600),all=ok.length===club.m.length;
+ note(`Готові ${ok.length}/${club.m.length}: ${ok.join(', ')||'ще ніхто'}`);$('rbot').disabled=$('rvs').disabled=!all}
+function render(){const L=$('rlog');L.textContent='';for(const m of msgs.sort((a,b)=>a.t-b.t).slice(-60)){const d=document.createElement('div'),n=document.createElement('b');n.textContent=m.nick;d.append(n);
+ if(m.img){const i=document.createElement('img');i.src=m.img;i.alt='картинка';d.append(i)}else d.append(document.createTextNode(m.text));L.append(d)}L.scrollTop=L.scrollHeight}
+async function got(e){if(seen.has(e.id)||!NostrTools.verifyEvent(e))return;seen.add(e.id);
+ try{const[iv,data]=e.content.split('.'),d=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un(iv)},aes,un(data))));const nick=str(d.nick,12);
+  if(d.type==='ready'){ready[nick]=Math.max(ready[nick]||0,e.created_at);paint();return}
+  const img=str(d.img,60000);msgs.push({t:e.created_at,nick,text:str(d.text,300),img:img.startsWith('data:image/jpeg')?img:''});render()}catch(x){}}
+function listen(url){const ws=new WebSocket(url);ws.onopen=()=>ws.send(JSON.stringify(['REQ','c',{kinds:[7420],'#t':['ukrfm-'+key],limit:80}]));
+ ws.onmessage=m=>{try{const d=JSON.parse(m.data);if(d[0]==='EVENT')got(d[2])}catch(x){}};return ws}
+async function post(d){
+ let hex=localStorage.getItem('fm_nk');if(!hex){hex=[...NostrTools.generateSecretKey()].map(b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('fm_nk',hex)}
+ const iv=crypto.getRandomValues(new Uint8Array(12)),x=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},aes,new TextEncoder().encode(JSON.stringify({...d,nick:user.nick}))));
+ const e=NostrTools.finalizeEvent({kind:7420,created_at:Math.floor(Date.now()/1000),tags:[['t','ukrfm-'+key]],content:b64(iv)+'.'+b64(x)},Uint8Array.from(hex.match(/../g),h=>parseInt(h,16)));
+ const live=socks.filter(w=>w.readyState===1);if(!live.length){note('Немає зв’язку. Відкрий чат ще раз.');return false}
+ for(const w of live)w.send(JSON.stringify(['EVENT',e]));got(e);return true}
+const quit=()=>{socks.forEach(w=>w.close());socks=[];clearInterval(timer)};
+async function enter(){const mine=user&&user.club_;if(!mine)return say('Спочатку створи клуб або вступи по коду.');
+ quit();club=null;seen=new Set();ready={};msgs=[];open('room');$('rlog').textContent='';$('rbot').disabled=$('rvs').disabled=true;note('Підключаюся…');
+ try{await lib();const k=(await load()).get(mine.key);if(!k)return note('Клуб поки не знайдено. Спробуй ще раз.');
+  key=mine.key;aes=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',new TextEncoder().encode('ukrfm:'+mine.code)),'AES-GCM',false,['encrypt','decrypt']);
+  club=k;$('rname').textContent=k.name;socks=RELAYS.map(listen);paint();
+  let n=0;timer=setInterval(async()=>{if($('room').hidden)return quit();paint();if(++n%6===0){const c=(await load().catch(()=>null))?.get(key);if(c)club=c}},5000)
+ }catch(e){note(e.message)}}
+$('ryes').onclick=()=>club&&post({type:'ready'});
+$('rsend').onclick=async()=>{const t=$('rtext').value.trim();if(t&&club&&await post({type:'msg',text:t}))$('rtext').value=''};
+$('rfile').onchange=e=>{const f=e.target.files[0];if(!f||!club)return;const i=new Image();i.onload=()=>{const m=Math.min(1,360/Math.max(i.width,i.height)),k=document.createElement('canvas');k.width=i.width*m;k.height=i.height*m;const g=k.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,k.width,k.height);g.drawImage(i,0,0,k.width,k.height);
+ let q=.75,u=k.toDataURL('image/jpeg',q);while(u.length>40000&&q>.2)u=k.toDataURL('image/jpeg',q-=.1);URL.revokeObjectURL(i.src);if(u.length>40000)note('Картинка завелика.');else post({type:'msg',img:u});e.target.value=''};i.src=URL.createObjectURL(f)};
+const play=id=>{user.team={name:club.name,motto:club.motto,logo:club.logo.startsWith('data:image/')?club.logo:''};save();names();quit();$(id).click()};
+$('rbot').onclick=()=>play('msolo');$('rvs').onclick=()=>play('mvs');
+$('rback').onclick=()=>{quit();open('home')};
+{const b=document.createElement('button');b.textContent='💬 Чат і матч клубу';b.onclick=enter;$('cback').before(b)}
 $('cback').onclick=$('aback').onclick=()=>open('home');
 }
 
@@ -1661,6 +1714,8 @@ body.duo #stick{pointer-events:auto}
 #fopts{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(100%,360px)}#fopts button{width:auto;font-size:13px;padding:8px}
 #club,#clubs{justify-content:flex-start}#club>*,#clubs>*{flex:none}#alist{display:flex;flex-direction:column;gap:10px;width:min(100%,400px)}
 .club{display:flex;gap:12px;align-items:center;background:var(--panel);border-radius:14px;padding:10px;text-align:left}.club .face{width:52px;height:52px;font-size:28px}.club>div:last-child{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+#room{justify-content:flex-start}#room>*{flex:none}#rlog{width:min(100%,400px);height:260px;overflow-y:auto;background:var(--panel);border-radius:14px;padding:10px;box-sizing:border-box;text-align:left}
+#rlog div{margin-bottom:8px;overflow-wrap:anywhere}#rlog b{display:block;color:#ffc928}#rlog img{max-width:100%;border-radius:8px}#room button:disabled{opacity:.45}
 </style></body>
 
 </html>
