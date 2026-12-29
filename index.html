@@ -769,14 +769,15 @@ function figure(g,o){
  g.restore();body();const sh=g.createLinearGradient(-7,0,7,0);sh.addColorStop(0,'#ffffff33');sh.addColorStop(.5,'#0000');sh.addColorStop(1,'#00000066');g.fillStyle=sh;g.fill();
  if(o.n){g.font='800 6.5px system-ui,sans-serif';g.textAlign='center';g.lineWidth=1.4;g.strokeStyle='#000a';g.strokeText(o.n,0,-23.5);g.fillStyle='#fff';g.fillText(o.n,0,-23.5)}
  L(0,-33.5,0,-31.5,2.8,sk);
- const h=o.hair,st=o.style%4,x=side*d*.8;
+ const h=o.hair,st=o.hs??o.style%4,x=side*d*.8;
  E(x,-37,3.4,4.1,sk);
  if(o.away){E(x,-37.8,3.6,3.5,h);g.restore();return}
  E(x+1.3,-36.6,2,3.5,'#00000018');
- g.fillStyle=h;g.beginPath();g.ellipse(x,-38.4,3.7,st===1?3.6:2.9,0,Math.PI,0);g.fill();
+ if(st===4){g.fillStyle=h;g.fillRect(x-.9,-43.5,1.8,5)}else if(st!==5){g.fillStyle=h;g.beginPath();g.ellipse(x,-38.4,3.7,st===1?3.6:2.9,0,Math.PI,0);g.fill()}
  if(st===2){E(x-3.1,-37,1,2.5,h);E(x+3.1,-37,1,2.5,h)}
- for(const e of[-1.3,1.3]){L(x+e-.7,-38,x+e+.7,-38,.5,h);E(x+e,-37,.45,.55,'#1b1b1f')}
- L(x-.9,-34.6,x+.9,-34.6,.5,'#7a3b36');
+ for(const e of[-1.3,1.3]){L(x+e-.7,-38,x+e+.7,-38,.5,h);E(x+e,-37,.75,.65,'#fff');E(x+e,-37,.45,.55,o.eye||'#1b1b1f')}
+ const mo=o.mouth??2;g.strokeStyle='#7a3b36';g.lineWidth=.5;g.beginPath();
+ if(mo===0){g.arc(x,-35.6,1.4,.4,2.74);g.stroke()}else if(mo===1){g.arc(x,-35.4,1.5,0,Math.PI);g.fillStyle='#7a3b36';g.fill();L(x-1,-35.1,x+1,-35.1,.45,'#fff')}else L(x-.9,-34.6,x+.9,-34.6+(mo===3?.3:0),.5,'#7a3b36');
  if(st===3){g.strokeStyle=h;g.lineWidth=1.1;g.beginPath();g.arc(x,-36,2.9,.35,Math.PI-.35);g.stroke()}
  g.restore()
 }
@@ -942,7 +943,7 @@ function newMatch() {
     /* ---------- players ---------- */
     function input(t) {
       if (t === 1 && net && net.role === 'host') return rin.v;
-      const k = n => keys[n] ? 1 : 0, wasd = !duo || t === 0, arr = !duo || t === 1;
+      const k = n => keys[n] ? 1 : 0, wasd = !duo || net || t === 0, arr = !duo || net || t === 1;
       let x = (wasd && k('KeyD') || arr && k('ArrowRight') ? 1 : 0) - (wasd && k('KeyA') || arr && k('ArrowLeft') ? 1 : 0),
         y = (wasd && k('KeyS') || arr && k('ArrowDown') ? 1 : 0) - (wasd && k('KeyW') || arr && k('ArrowUp') ? 1 : 0);
       const st_ = stick[t]; if (st_ && Math.hypot(st_.x, st_.y) > .18) {x = st_.x; y = st_.y}
@@ -1297,7 +1298,7 @@ function newMatch() {
     $('wlangs').onclick = $('langs').onclick = e => {const v = e.target.dataset.v; if (!v) return; lang = v; try {localStorage.setItem('lang', v)} catch { } applyLang()};
     $('lens').onclick = e => {const v = e.target.dataset.v; if (!v) return; nextHalf = +v; applyLang()};
     function start() {
-      HALF = nextHalf; MIN = HALF / 45; newMatch(); if (user) players[9].n = user.num || 10; if (duo && rival) players[20].n = rival.num || 10;
+      HALF = nextHalf; MIN = HALF / 45; newMatch(); if (user) players[window.myPos()].n = user.num || 10; if (duo && rival) players[20].n = rival.num || 10;
       document.body.classList.toggle('duo', duo); names(); state = 'play'; paused = false; open(null)
     }
     const home = () => {duo = false; document.body.classList.remove('duo'); names(); open('home')};
@@ -1335,9 +1336,9 @@ function newMatch() {
     addEventListener('keydown', e => {
       if (state !== 'play' || paused) return; if (e.code === 'Escape') return $('pause').onclick();
       if (e.code.startsWith('Arrow') || e.code in KICK || e.code === 'Slash') e.preventDefault();
-      if (!e.repeat && e.code in PASS) tap(PASS[e.code]); if (!e.repeat && e.code in KICK) press(KICK[e.code]); keys[e.code] = true
+      if (!e.repeat && e.code in PASS) tap(net?0:PASS[e.code]); if (!e.repeat && e.code in KICK) press(net?0:KICK[e.code]); keys[e.code] = true
     });
-    addEventListener('keyup', e => {keys[e.code] = false; if (e.code in KICK) let_go(KICK[e.code])});
+    addEventListener('keyup', e => {keys[e.code] = false; if (e.code in KICK) let_go(net?0:KICK[e.code])});
     addEventListener('blur', release);
     { const z=document.createElement('div'),pad=$('stick');z.id='zone';document.querySelector('main').append(z);let id=null,o;
       const mv=e=>{let x=(e.clientX-o.x)/45,y=(e.clientY-o.y)/45;const d=Math.hypot(x,y);if(d>1){x/=d;y/=d}stick[0]={x,y};$('knob').style.transform=`translate(${x*40}px,${y*40}px)`};
@@ -1354,7 +1355,7 @@ const rin={v:null,s:false,sh:0,pa:0};
 const claudeRoom=(window.claude&&window.claude.use)?window.claude.use('room').then(r=>roomApi=r).catch(()=>null):Promise.resolve(null);
 {
 const mk=(id,html)=>{const d=document.createElement('div');d.className='screen';d.id=id;d.hidden=true;d.innerHTML=html;document.body.append(d);SCREENS.push(id)};
-mk('modes','<h1>Як граємо?</h1><button id="msolo">⚽ Грати соло</button><button id="mduo">📱 Удвох на одному пристрої</button><button id="mcoop">🤝 Удвох в одній команді</button><button id="mvs">⚔️ Один проти одного</button><button class="alt" id="mback">Назад</button>');
+mk('modes','<h1>Як граємо?</h1><button id="msolo">⚽ Грати соло</button><button id="mcoop">🤝 Удвох в одній команді</button><button id="mvs">⚔️ Один проти одного</button><button class="alt" id="mback">Назад</button>');
 mk('lobby','<h1 id="lbt"></h1><button id="mkcode">Створити код</button><b id="code4"></b><p>або зайди по коду друга</p><input id="jcode" inputmode="numeric" maxlength="4" placeholder="Код з 4 цифр" aria-label="Код гри"><button id="join">Зайти по коду</button><p id="lbmsg" role="status"></p><button class="alt" id="lbback">Назад</button>');
 const msg=t=>$('lbmsg').textContent=t;
 let mode='vs',attempt=0;
@@ -1364,17 +1365,16 @@ function leave(){attempt++;const n=net;net=null;mate=null;duo=false;Object.assig
 const lib=()=>window.Peer?Promise.resolve():new Promise((ok,no)=>{const e=document.createElement('script');e.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';e.onload=ok;e.onerror=()=>{e.remove();no(new Error('Немає зв’язку з інтернетом.'))};document.head.append(e)});
 async function p2p(name){
  await lib();const id='ukr-football-'+name,me={};let conn=null,other=null,peer;
- const wire=k=>{conn=k;k.on('open',()=>k.send(me));k.on('data',d=>{if(conn===k&&d&&typeof d==='object')other=d});k.on('close',()=>{if(conn===k){conn=null;other=null}})};
+ const wire=k=>{conn=k;k.on('open',()=>k.send(me));k.on('data',d=>{if(conn===k&&d&&typeof d==='object')other={...other,...d}});k.on('close',()=>{if(conn===k){conn=null;other=null}})};
  const make=i=>new Promise((ok,no)=>{const q=i?new Peer(i):new Peer(),t=setTimeout(()=>{q.destroy();no(new Error('Сервер з’єднання не відповідає.'))},8000);q.on('open',()=>{clearTimeout(t);ok(q)});q.on('error',e=>{clearTimeout(t);if(!q.open)q.destroy();no(e)})});
  try{peer=await make(id);peer.on('connection',k=>{if(conn&&conn.open)k.close();else wire(k)})}
  catch(e){if(e.type!=='unavailable-id')throw e;peer=await make();wire(peer.connect(id,{reliable:true}))}
- return{presence:async o=>{Object.assign(me,o);if(conn&&conn.open)conn.send(me)},peers:()=>other?[{peer:'p2p',sameTab:false,presence:other}]:[],leave:async()=>peer.destroy()}}
+ return{presence:async o=>{Object.assign(me,o);if(conn&&conn.open)conn.send(o)},peers:()=>other?[{peer:'p2p',sameTab:false,presence:other}]:[],leave:async()=>peer.destroy()}}
 async function connect(code){
  await claudeRoom;if(!roomApi)return p2p(code);
  return roomApi.join('fm-'+code)}
 const other=role=>net&&net.room.peers().find(p=>!p.sameTab&&p.presence.role===role&&(!net.peer||p.peer===net.peer));
 $('play').onclick=()=>open('modes');
-$('mduo').onclick=()=>{leave();duo=true;rival={nick:'Гравець 2',avatar:'⚽',num:9};names();showKeys();open('keys')};
 $('msolo').onclick=()=>{leave();showKeys();open('keys')};
 const lobby=m=>{leave();mode=m;$('lbt').textContent=m==='vs'?'Один проти одного':'В одній команді';msg('');open('lobby')};
 $('mcoop').onclick=()=>lobby('coop');$('mvs').onclick=()=>lobby('vs');
@@ -1462,6 +1462,53 @@ requestAnimationFrame(frame)}
 const open0=open;open=id=>{open0(id);try{history.replaceState(null,'',id==='welcome'||id==='login'?'#login':location.pathname+location.search)}catch(e){}};
 
 
+/* ---------- команда, свій футболіст, підписи ---------- */
+{
+const POS=[0,2,6,9],HC=['#1a1411','#4a2c17','#c9973f','#7a3014','#e8e8e8','#2b6cff','#ff4fa3'],SK=['#f4cbaa','#e0a77d','#b97a50','#7c4a2e'],EY=['#1b1b1f','#2563eb','#15803d','#7c4a12','#6b7280'];
+const OPT=[['pos','Позиція',['Воротар','Захисник','Півзахисник','Нападник']],['hs','Зачіска',['Коротка','Пишна','Довга','З бородою','Ірокез','Лиса']],['hc','Колір волосся',['Чорний','Каштановий','Блонд','Рудий','Білий','Синій','Рожевий']],['sk','Колір шкіри',['1','2','3','4']],['ey','Очі',['Чорні','Блакитні','Зелені','Карі','Сірі']],['mo','Рот',['Усмішка','Широка усмішка','Спокійний','Серйозний']]];
+const num=(v,n)=>Number.isInteger(v)&&v>=0&&v<n?v:0,txt=(v,n)=>typeof v==='string'?v.slice(0,n):'',pic=v=>typeof v==='string'&&v.startsWith('data:image/')&&v.length<90000?v:'';
+const pl=()=>Object.assign({pos:3,hs:0,hc:0,sk:0,ey:0,mo:0,name:''},user&&user.pl);
+const team_=()=>Object.assign({name:'',motto:'',logo:''},user&&user.team);
+const mineInfo=()=>({nick:user?user.nick:'Гравець',pl:pl(),tn:team_().name,motto:team_().motto,av:user&&user.avatar!=='⚽'?user.avatar:'',logo:team_().logo});
+const theirs=()=>{const p=net&&net.room.peers().find(p=>!p.sameTab&&p.peer===net.peer);if(!p||!p.presence.u)return null;const u=p.presence.u,x=p.presence.pics||{},q=u.pl||{};
+ const pl_={name:txt(q.name,14)};for(const[k,,o]of OPT)pl_[k]=num(q[k],o.length);
+ return{nick:txt(u.nick,12),pl:pl_,tn:txt(u.tn,20),motto:txt(u.motto,50),av:pic(x.av)||txt(x.av,4),logo:pic(x.logo)}};
+const side=t=>{if(!net||!net.peer)return t===0?mineInfo():null;if(t===1&&net.mode!=='vs')return null;return (t===0)===(net.role==='host')?mineInfo():theirs()};
+const look0=look;look=(t,gk,i)=>{const o=look0(t,gk,i),u=side(t);if(u&&i===POS[u.pl.pos]){const q=u.pl;Object.assign(o,{hs:q.hs,hair:HC[q.hc],skin:SK[q.sk],eye:EY[q.ey],mouth:q.mo})}return o};
+const cache={},img=s=>{if(!cache[s]){cache[s]=new Image();cache[s].src=s}return cache[s]};
+function tag(p,u){if(!p||!u||p.off)return;const k=sc(p.y),X=sx(p.x,p.y),Y=sy(p.y)-64*k,t=u.pl.name?`${u.pl.name} (${u.nick})`:u.nick;
+ c.font='700 8px system-ui,sans-serif';const w=c.measureText(t).width+24,x=X-w/2;c.fillStyle='#06101ccc';c.fillRect(x,Y-9,w,18);
+ c.save();c.beginPath();c.arc(x+10,Y,7,0,7);c.fillStyle='#8ea4c0';c.fill();c.clip();
+ if(u.av.startsWith('data:')){const i=img(u.av);if(i.complete&&i.naturalWidth)c.drawImage(i,x+3,Y-7,14,14)}else if(u.av){c.fillStyle='#fff';c.textAlign='center';c.fillText(u.av,x+10,Y+3)}
+ c.restore();c.fillStyle='#fff';c.textAlign='left';c.fillText(t,x+20,Y+3)}
+const goalFrame0=goalFrame;goalFrame=(line,d)=>{goalFrame0(line,d);if(line!==B||state==='start')return;
+ tag(me[0],side(0));
+ if(net&&net.peer){const g=net.role==='guest'?mineInfo():theirs();tag(net.mode==='vs'?me[1]:mate,g)}};
+function badge(el,src){if(el.dataset.k!==src){el.dataset.k=src;face(el,src)}el.hidden=false}
+const draw0=draw;draw=()=>{draw0();const a=side(0),b=side(1);if(!a)return;
+ put('usname',a.tn||a.nick);badge($('face0'),a.logo||a.av||'⚽');
+ if(b){put('themname',b.tn||b.nick);badge($('face1'),b.logo||b.av||'⚽')}
+ if(state==='play'&&time<5&&a.motto){c.setTransform(D,0,0,D,0,0);c.font='italic 700 16px system-ui,sans-serif';c.textAlign='center';c.fillStyle='#ffc928';c.fillText(`«${a.motto}»`,VW/2,110,VW-20)}};
+const tick0=netTick;netTick=()=>{if(net&&net.room&&!net.sentU){net.sentU=1;const u=mineInfo(),{av,logo}=u;delete u.av;delete u.logo;net.room.presence({u}).catch(()=>{});net.room.presence({pics:{av,logo}}).catch(()=>{})}tick0()};
+
+const screen=(id,html)=>{const d=document.createElement('div');d.className='screen';d.id=id;d.hidden=true;d.innerHTML=html;document.body.append(d);SCREENS.push(id)};
+screen('team','<h1>Моя команда</h1><div class="face big" id="tlogo"></div><label class="file">Логотип (файл-картинка)<input id="tfile" type="file" accept="image/*"></label><label class="file">Назва команди<input id="tname" maxlength="20"></label><label class="file">Гасло<input id="tmotto" maxlength="50"></label><button id="tsave">Зберегти команду</button><button class="alt" id="tback">Назад</button>');
+screen('fp','<h1>Мій футболіст</h1><canvas id="fprev" width="360" height="270"></canvas><label class="file">Ім’я футболіста<input id="fname" maxlength="14"></label><div id="fopts"></div><button id="fsave">Зберегти</button><button class="alt" id="fback">Назад</button>');
+const add=(id,t,fn)=>{const b=document.createElement('button');b.id=id;b.textContent=t;b.onclick=fn;$('menubtn').before(b)};
+let logo='',q=pl();
+add('teambtn','🛡️ Створити команду',()=>{const t=team_();logo=t.logo;face($('tlogo'),logo||'🛡️');$('tname').value=t.name;$('tmotto').value=t.motto;open('team')});
+$('tfile').onchange=e=>{const f=e.target.files[0];if(!f)return;const i=new Image();i.onload=()=>{const k=document.createElement('canvas');k.width=k.height=80;const m=Math.min(80/i.width,80/i.height);k.getContext('2d').drawImage(i,(80-i.width*m)/2,(80-i.height*m)/2,i.width*m,i.height*m);logo=k.toDataURL();face($('tlogo'),logo);URL.revokeObjectURL(i.src)};i.src=URL.createObjectURL(f)};
+$('tsave').onclick=()=>{if(!user)return;user.team={name:$('tname').value.trim(),motto:$('tmotto').value.trim(),logo};save();names();open('home')};
+function preview(){const g=$('fprev').getContext('2d'),o=Object.assign(look0(0,q.pos===0,POS[q.pos]),{c1:'#ffc928',c2:'#c98a00',pat:0,glow:null,shorts:'#0a2472',sock:'#ffc928',boot:'#111318',hs:q.hs,hair:HC[q.hc],skin:SK[q.sk],eye:EY[q.ey],mouth:q.mo});
+ g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,360,270);g.setTransform(5.6,0,0,5.6,100,255);figure(g,o);
+ g.save();g.setTransform(1,0,0,1,0,0);g.beginPath();g.arc(265,110,80,0,7);g.fillStyle='#123079';g.fill();g.clip();g.setTransform(15,0,0,15,265,665);figure(g,o);g.restore();
+ $('fopts').textContent='';for(const[k,l,n]of OPT){const b=document.createElement('button');b.className='alt';b.textContent=`${l}: ${n[q[k]]} ›`;b.onclick=()=>{q[k]=(q[k]+1)%n.length;preview()};$('fopts').append(b)}}
+add('fpbtn','✏️ Редагувати футболіста',()=>{q=pl();$('fname').value=q.name;open('fp');preview()});
+$('fsave').onclick=()=>{if(!user)return;q.name=$('fname').value.trim();user.pl={...q};save();open('home')};
+$('tback').onclick=$('fback').onclick=()=>open('home');
+window.myPos=()=>POS[pl().pos];
+}
+
 </script>
 
 <style>
@@ -1524,6 +1571,9 @@ body.duo #stick{pointer-events:auto}
 .acts{margin-left:auto;grid-template-columns:76px 100px;opacity:.82}
 .acts button{height:66px}.acts .b{height:140px;border-radius:50px}
 @media (hover:hover) and (pointer:fine){.pad,body.duo .pad.p2,#zone{display:none}#hint::after{content:' WASD: біг · Пробіл: удар · E: пас · Shift: спринт';display:block;font-size:12px}}
+#hcol button{min-height:58px;font-size:17px}#hcol #play{min-height:80px;font-size:26px}
+#team,#fp{justify-content:flex-start}#team>*,#fp>*{flex:none}#fprev{width:min(100%,360px);height:auto;min-height:0}
+#fopts{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(100%,360px)}#fopts button{width:auto;font-size:13px;padding:8px}
 </style></body>
 
 </html>
