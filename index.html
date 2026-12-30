@@ -1,8 +1,7 @@
-
 <!doctype html>
 <html lang="uk">
 
-<head>
+<head><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&display=swap">
   <meta charset=utf8>
   <meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
   <style>
@@ -1682,6 +1681,49 @@ const play=id=>{user.team={name:club.name,motto:club.motto,logo:club.logo.starts
 $('rtext').onkeydown=e=>{if(e.key==='Enter')$('rsend').click()};
 $('rbot').onclick=()=>play('msolo');$('rvs').onclick=()=>play('mvs');
 $('rback').onclick=$('hback').onclick=()=>{quit();open('hub')};
+/* ---------- один акаунт на різних пристроях (зашифровано паролем) ---------- */
+{
+let acc=null,last='';
+const toHex=u=>[...u].map(b=>b.toString(16).padStart(2,'0')).join(''),b64_=u=>{let s='';for(const b of u)s+=String.fromCharCode(b);return btoa(s)},un_=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function derive(nick,pass){
+ const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveBits']);
+ const bits=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',iterations:310000,salt:new TextEncoder().encode('fm-acc:'+nick.toLowerCase())},base,512));
+ return{nick:nick.toLowerCase(),sk:bits.slice(0,32),aes:await crypto.subtle.importKey('raw',bits.slice(32),'AES-GCM',false,['encrypt','decrypt'])}}
+async function pull(a){
+ await lib();const ev=[],pk=NostrTools.getPublicKey(a.sk);
+ const res=await Promise.all(RELAYS.map(u=>relay(u,['REQ','a',{kinds:[30078],authors:[pk],'#d':['fm-account'],limit:1}],e=>{if(e.pubkey===pk&&NostrTools.verifyEvent(e))ev.push(e)})));
+ if(!res.some(Boolean)&&!ev.length)throw new Error('offline');
+ const e=ev.sort((x,y)=>y.created_at-x.created_at)[0];if(!e)return null;
+ const[iv,d]=e.content.split('.');return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un_(iv)},a.aes,un_(d))))}
+const snap=()=>JSON.stringify({u:{...user,ts:0},shop:inv,nk:localStorage.getItem('fm_nk')});
+async function push(){
+ if(!acc||!user||user.nick.toLowerCase()!==acc.nick)return false;const now=snap();if(now===last)return true;
+ await lib();user.ts=Date.now();save();const iv=crypto.getRandomValues(new Uint8Array(12));
+ const x=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},acc.aes,new TextEncoder().encode(JSON.stringify({...JSON.parse(now),ts:user.ts}))));
+ const e=NostrTools.finalizeEvent({kind:30078,created_at:Math.floor(user.ts/1000),tags:[['d','fm-account']],content:b64_(iv)+'.'+b64_(x)},acc.sk);
+ const res=await Promise.all(RELAYS.map(u=>relay(u,['EVENT',e],()=>{})));if(res.some(Boolean)){last=now;return true}return false}
+const login0=$('lform').onsubmit;
+$('lform').onsubmit=async e=>{
+ e.preventDefault();const nick=$('nick').value.trim(),pass=$('code').value;acc=null;last='';
+ if(second||nick.length<2||pass.length<8)return login0(e);
+ $('lerr').textContent='Перевіряю акаунт…';let a=null,r=null;
+ try{a=await derive(nick,pass);r=await pull(a)}catch(x){}
+ const u=find(nick);
+ if(r&&r.u&&(!u||(r.ts||0)>(u.ts||0))){
+  const nu={...r.u,h:hash(pass),ts:r.ts};users=users.filter(x=>x!==u);users.push(nu);save();
+  inv=Object.assign(inv,r.shop);keep();if(r.nk)localStorage.setItem('fm_nk',r.nk);
+  user=nu;acc=a;last=snap();$('code').value='';$('lerr').textContent='';names();return open('home')}
+ $('lerr').textContent='';login0(e);
+ if(user&&user.nick.toLowerCase()===nick.toLowerCase()){acc=a;push().catch(()=>{})}
+ else if(!r&&!u)$('lerr').textContent='Акаунта не знайдено. Перевір нік, пароль та інтернет.'};
+setInterval(()=>{push().catch(()=>{})},15000);
+/* кнопка в профілі для вже створених акаунтів */
+const box=document.createElement('div');box.id='syncbox';box.innerHTML='<label class="file">Пароль для інших пристроїв (від 8 знаків)<input id="spass" type="password" autocomplete="new-password"></label><button type="button" id="sbtn">📱 Увімкнути вхід з інших пристроїв</button><p id="smsg" role="status"></p>';
+$('profilebtn').addEventListener('click',()=>{$('spass').value='';$('smsg').textContent=''});
+$('del').before(box);
+$('sbtn').onclick=async()=>{const p=$('spass').value,m=$('smsg');if(!user)return;if(p.length<8)return m.textContent='Потрібно щонайменше 8 знаків.';m.textContent='Зберігаю…';
+ try{acc=await derive(user.nick,p);user.h=hash(p);save();last='';m.textContent=await push()?'Готово! На іншому пристрої натисни «Вхід» і введи той самий нік і пароль.':'Не вдалося зберегти. Спробуй пізніше.'}catch(x){m.textContent='Немає зв’язку. Спробуй пізніше.'}};
+}
 screen('hub','<h1>Клуби</h1>');
 for(const[id,t,f]of[['hchat','💬 Клубний чат',()=>enter('chat')],['hplay','⚽ Грати з клубом',()=>enter('room')]]){const b=document.createElement('button');b.id=id;b.textContent=t;b.onclick=f;$('hub').append(b)}
 for(const id of['clubbtn','clubsbtn','teambtn','fpbtn'])$('hub').append($(id));
@@ -1690,6 +1732,22 @@ add('hubbtn','🤝 Клуби',()=>open('hub'));
 for(const id of['cback','aback','tback','fback'])$(id).onclick=()=>open('hub');
 }
 
+/* ---------- компактні меню з групами ---------- */
+{
+const mk=(id,t,fn,cls='')=>{const b=document.createElement('button');b.type='button';b.id=id;b.textContent=t;b.className=cls;b.onclick=fn;return b};
+const more=document.createElement('div');more.className='screen';more.id='more';more.hidden=true;more.innerHTML='<h1>Ще</h1>';document.body.append(more);SCREENS.push('more');
+more.append($('profilebtn'),$('menubtn'),$('logout'),mk('moreback','Назад',()=>open('home'),'alt'));
+$('hcol').append(mk('morebtn','Ще',()=>open('more')));
+const group=(id,t,ids)=>{const g=document.createElement('div');g.className='grp';g.hidden=true;g.append(...ids.map($));
+ const b=mk(id,t+' ▾',()=>{const show=g.hidden;for(const x of document.querySelectorAll('#hub .grp'))x.hidden=true;for(const x of document.querySelectorAll('#hub .gbtn'))x.setAttribute('aria-expanded','false');g.hidden=!show;b.setAttribute('aria-expanded',show)},'gbtn');
+ b.setAttribute('aria-expanded','false');$('hub').lastElementChild.before(b,g)};
+$('hub').append($('hub').querySelector('.alt'));
+group('gclub','Клуб',['hchat','hplay','clubbtn','clubsbtn']);
+group('gme','Моя команда й футболіст',['teambtn','fpbtn']);
+}
+
+/* прибираємо емодзі: замість них тепер картинки */
+for(const id of ['play', 'msolo', 'shopbtn', 'hubbtn', 'menubtn', 'profilebtn', 'logout', 'hchat', 'hplay', 'clubbtn', 'clubsbtn', 'teambtn', 'fpbtn', 'mcoop', 'mvs']){const e=$(id);if(e)e.textContent=e.textContent.replace(/^[^\p{L}]+/u,'')}
 </script>
 
 <style>
@@ -1767,6 +1825,40 @@ body.duo #stick{pointer-events:auto}
 #club [hidden]{display:none!important}
 .pad.p1 .acts{grid-template-columns:82px 96px;grid-auto-rows:58px}.pad.p1 .acts button{height:auto;font-size:13px}
 #c1{grid-area:1/1}#a{grid-area:2/1}#s{grid-area:3/1}.pad.p1 .acts #b{grid-area:2/2/4/3;height:auto}
+#syncbox{display:flex;flex-direction:column;gap:8px;align-items:center;width:min(100%,360px)}
+
+.screen{gap:8px}.screen h1{font-size:22px;margin:2px 0}.screen button{min-height:42px;font-size:14px;padding:8px 12px}
+.screen input:not([type=file]):not([type=checkbox]){height:42px;font-size:16px;box-sizing:border-box}
+#home #hgrid{display:flex;flex-direction:column;align-items:center;gap:10px;width:min(100%,360px)}
+#home #hgrid>:not(#hcol){display:flex;flex-direction:column;align-items:center;gap:4px}#home #hgrid img,#home #hgrid svg,#home #hgrid canvas{width:110px;height:110px}
+#hcol,#home #hcol{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%}#hcol #play{grid-column:1/-1;flex-direction:row;min-height:66px;font-size:22px}
+#hub:not([hidden]),#modes:not([hidden]){display:grid;grid-template-columns:1fr 1fr;align-content:center;justify-content:center;grid-template-columns:repeat(2,minmax(0,165px));gap:10px}
+#hub>h1,#modes>h1,#hub>.alt,#modes>p,#modes>.alt{grid-column:1/-1;text-align:center}
+#play,#msolo,#shopbtn,#hubbtn,#menubtn,#profilebtn,#logout,#hchat,#hplay,#clubbtn,#clubsbtn,#teambtn,#fpbtn,#mcoop,#mvs{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;width:100%;line-height:1.15;text-align:center;box-sizing:border-box;overflow-wrap:anywhere;font-size:13px}#play::before,#msolo::before,#shopbtn::before,#hubbtn::before,#menubtn::before,#profilebtn::before,#logout::before,#hchat::before,#hplay::before,#clubbtn::before,#clubsbtn::before,#teambtn::before,#fpbtn::before,#mcoop::before,#mvs::before{content:'';display:block;width:40px;height:40px;flex:none;margin:0;background:center/contain no-repeat}#play::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%232fd37a%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%230b7a43%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%2213%22%20fill%3D%22url%28%23g%29%22/%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2224%22%20cy%3D%2224%22%20r%3D%2213%22/%3E%3Cpath%20fill%3D%22%23fff%22%20d%3D%22M24%2018l6%204-2%207h-8l-2-7z%22/%3E%3Cpath%20d%3D%22M24%2018v-7M30%2022l6-2M28%2029l4%206M20%2029l-4%206M18%2022l-6-2%22/%3E%3C/g%3E%3C/svg%3E")}#msolo::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%232fd37a%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%230b7a43%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%2213%22%20fill%3D%22url%28%23g%29%22/%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2224%22%20cy%3D%2224%22%20r%3D%2213%22/%3E%3Cpath%20fill%3D%22%23fff%22%20d%3D%22M24%2018l6%204-2%207h-8l-2-7z%22/%3E%3Cpath%20d%3D%22M24%2018v-7M30%2022l6-2M28%2029l4%206M20%2029l-4%206M18%2022l-6-2%22/%3E%3C/g%3E%3C/svg%3E")}#shopbtn::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23ff9f43%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23c2410c%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%2213%22%20fill%3D%22url%28%23g%29%22/%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M10%2013h5l4%2018h15l4-13H17%22/%3E%3Ccircle%20cx%3D%2221%22%20cy%3D%2237%22%20r%3D%222%22/%3E%3Ccircle%20cx%3D%2233%22%20cy%3D%2237%22%20r%3D%222%22/%3E%3C/g%3E%3C/svg%3E")}#hubbtn::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%238b5cf6%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%234c1d95%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%2213%22%20fill%3D%22url%28%23g%29%22/%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M24%209l13%205v10q-2%2011-13%2016-11-5-13-16V14z%22/%3E%3Cpath%20d%3D%22M24%2017l2%205h5l-4%203%202%206-5-4-5%204%202-6-4-3h5z%22/%3E%3C/g%3E%3C/svg%3E")}#menubtn::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%2364748b%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%231e293b%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%2213%22%20fill%3D%22url%28%23g%29%22/%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2224%22%20cy%3D%2224%22%20r%3D%226%22/%3E%3Cpath%20d%3D%22M24%209v6M24%2033v6M9%2024h6M33%2024h6M13%2013l4%204M31%2031l4%204M35%2013l-4%204M17%2031l-4%204%22/%3E%3C/g%3E%3C/svg%3E")}#profilebtn::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%2338bdf8%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%231d4ed8%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%2213%22%20fill%3D%22url%28%23g%29%22/%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2224%22%20cy%3D%2217%22%20r%3D%225.75%22/%3E%3Cpath%20d%3D%22M14.8%2037.7q0-12.649999999999999%209.2-12.649999999999999t9.2%2012.649999999999999%22/%3E%3C/g%3E%3C/svg%3E")}#logout::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23fb7185%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%239f1239%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%2213%22%20fill%3D%22url%28%23g%29%22/%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M20%2011H11v26h9M22%2024h16M31%2016l8%208-8%208%22/%3E%3C/g%3E%3C/svg%3E")}#hchat::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%2322d3ee%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%230e7490%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%2213%22%20fill%3D%22url%28%23g%29%22/%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M10%2012h28v19H22l-9%207v-7h-3z%22/%3E%3Cpath%20d%3D%22M17%2019h14M17%2025h9%22/%3E%3C/g%3E%3C/svg%3E")}#hplay::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%232fd37a%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%230b7a43%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%2213%22%20fill%3D%22url%28%23g%29%22/%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%224.5%22/%3E%3Cpath%20d%3D%22M8.8%2032.2q0-9.9%207.2-9.9t7.2%209.9%22/%3E%3Ccircle%20cx%3D%2234%22%20cy%3D%2231%22%20r%3D%227%22/%3E%3Cpath%20fill%3D%22%23fff%22%20d%3D%22M34%2028l3%202-1%204h-4l-1-4z%22/%3E%3C/g%3E%3C/svg%3E")}#clubbtn::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23f59e0b%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2392400e%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%2213%22%20fill%3D%22url%28%23g%29%22/%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M9%2022L24%2010l15%2012M13%2020v18h22V20M20%2038V27h8v11%22/%3E%3C/g%3E%3C/svg%3E")}#clubsbtn::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%233b82f6%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%231e3a8a%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%2213%22%20fill%3D%22url%28%23g%29%22/%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2224%22%20cy%3D%2224%22%20r%3D%2215%22/%3E%3Cpath%20d%3D%22M9%2024h30M24%209q-14%2015%200%2030M24%209q14%2015%200%2030%22/%3E%3C/g%3E%3C/svg%3E")}#teambtn::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23ec4899%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23831843%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%2213%22%20fill%3D%22url%28%23g%29%22/%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M13%2040V9M13%2011h23l-6%207%206%207H13%22/%3E%3C/g%3E%3C/svg%3E")}#fpbtn::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23a3e635%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%233f6212%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%2213%22%20fill%3D%22url%28%23g%29%22/%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M18%2010l-9%206%204%208%205-3v17h12V21l5%203%204-8-9-6q-6%206-12%200z%22/%3E%3C/g%3E%3C/svg%3E")}#mcoop::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23f59e0b%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2392400e%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%2213%22%20fill%3D%22url%28%23g%29%22/%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%225%22/%3E%3Cpath%20d%3D%22M8%2034q0-11%208-11t8%2011%22/%3E%3Ccircle%20cx%3D%2233%22%20cy%3D%2216%22%20r%3D%225%22/%3E%3Cpath%20d%3D%22M25%2034q0-11%208-11t8%2011%22/%3E%3C/g%3E%3C/svg%3E")}#mvs::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23ef4444%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237f1d1d%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%2213%22%20fill%3D%22url%28%23g%29%22/%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M10%2010l22%2022M38%2010L16%2032M27%2037l10-10M11%2027l10%2010M33%2033l6%206M15%2033l-6%206%22/%3E%3C/g%3E%3C/svg%3E")}#hub>button:not(.alt),#modes>button:not(.alt){min-height:92px}#side{display:flex;gap:8px}#side button{flex-direction:row;width:auto}#side button::before{width:22px;height:22px}#profilebtn,#logout{font-size:12px}
+@media (max-width:600px){.acts{grid-template-columns:64px 80px}.acts button{font-size:12px}.pad.p1 .acts{grid-template-columns:66px 80px;grid-auto-rows:48px;gap:8px}#stick{transform:scale(.85);transform-origin:left bottom}
+#shop button{min-height:36px;font-size:12px}.board{font-size:13px}#syncbox{gap:4px}}
+#home #hcol button:not(#play){font-size:12px;padding:8px 2px;overflow-wrap:normal}#modes>button:not(.alt){font-size:14px;align-self:stretch}#modes>.alt{min-height:42px;font-size:14px}
+
+/* стиль «Козацький стадіон» */
+:root{--panel:#101a3f}
+.screen{background:radial-gradient(ellipse 60% 35% at 0 0,#3f6dff55,#0000),radial-gradient(ellipse 60% 35% at 100% 0,#ffc92840,#0000),linear-gradient(#070c22f5,#0d1740f5 55%,#082a22f5)}
+.screen::before{content:'';position:fixed;left:0;right:0;top:0;height:12px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2224%22%20height%3D%2212%22%3E%3Cpath%20fill%3D%22%23ffc928%22%20d%3D%22M0%204h4v4h-4z%22/%3E%3Cpath%20fill%3D%22%23ffc928%22%20d%3D%22M4%200h4v4h-4z%22/%3E%3Cpath%20fill%3D%22%23ffc928%22%20d%3D%22M8%204h4v4h-4z%22/%3E%3Cpath%20fill%3D%22%23ffc928%22%20d%3D%22M4%208h4v4h-4z%22/%3E%3Cpath%20fill%3D%22%23ffc928%22%20d%3D%22M16%200h4v4h-4z%22/%3E%3Cpath%20fill%3D%22%23ffc928%22%20d%3D%22M16%208h4v4h-4z%22/%3E%3Cpath%20fill%3D%22%23ffc928%22%20d%3D%22M12%204h4v4h-4z%22/%3E%3Cpath%20fill%3D%22%23ffc928%22%20d%3D%22M20%204h4v4h-4z%22/%3E%3Cpath%20fill%3D%22%23e0323c%22%20d%3D%22M4%204h4v4h-4z%22/%3E%3Cpath%20fill%3D%22%23e0323c%22%20d%3D%22M16%204h4v4h-4z%22/%3E%3C/svg%3E") repeat-x;pointer-events:none}
+.screen::after{content:'';position:fixed;left:0;right:0;bottom:0;height:12px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2224%22%20height%3D%2212%22%3E%3Cpath%20fill%3D%22%23ffc928%22%20d%3D%22M0%204h4v4h-4z%22/%3E%3Cpath%20fill%3D%22%23ffc928%22%20d%3D%22M4%200h4v4h-4z%22/%3E%3Cpath%20fill%3D%22%23ffc928%22%20d%3D%22M8%204h4v4h-4z%22/%3E%3Cpath%20fill%3D%22%23ffc928%22%20d%3D%22M4%208h4v4h-4z%22/%3E%3Cpath%20fill%3D%22%23ffc928%22%20d%3D%22M16%200h4v4h-4z%22/%3E%3Cpath%20fill%3D%22%23ffc928%22%20d%3D%22M16%208h4v4h-4z%22/%3E%3Cpath%20fill%3D%22%23ffc928%22%20d%3D%22M12%204h4v4h-4z%22/%3E%3Cpath%20fill%3D%22%23ffc928%22%20d%3D%22M20%204h4v4h-4z%22/%3E%3Cpath%20fill%3D%22%23e0323c%22%20d%3D%22M4%204h4v4h-4z%22/%3E%3Cpath%20fill%3D%22%23e0323c%22%20d%3D%22M16%204h4v4h-4z%22/%3E%3C/svg%3E") repeat-x;pointer-events:none}
+.screen h1,#play,#hub button,#modes button,#home #hcol button{font-family:'Russo One',system-ui,sans-serif;font-weight:400;letter-spacing:.3px}
+.screen h1{color:#ffc928;text-shadow:0 3px 0 #7a1620}
+.screen button{border-radius:4px 16px}
+#hub>button:not(.alt),#modes>button:not(.alt),#home #hcol button:not(#play){background:linear-gradient(160deg,#1c2b66,#101a3f);color:#fff;border:2px solid #ffc928;box-shadow:0 4px 0 #7a1620}
+#play{background:linear-gradient(100deg,#ffe066,#ffc928 60%,#f59e0b);color:#101a3f;border:2px solid #fff3b0;box-shadow:0 5px 0 #7a1620}
+.board{border:2px solid #ffc928;border-radius:4px 16px}
+
+#home #hcol button:not(#play),#hcol #morebtn{font-size:11px}#morebtn::before{content:'⋯'!important;background:#334155!important;border-radius:11px;color:#fff;font:800 26px/36px system-ui}
+#hcol,#home #hcol{grid-template-columns:repeat(3,1fr)}
+#hub:not([hidden]),#more:not([hidden]){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+#hub>*,#more>*{width:min(100%,300px);flex:none}#hub .grp{display:grid;grid-template-columns:1fr 1fr;gap:8px}#hub .grp[hidden]{display:none}
+#hub .gbtn{min-height:48px}#hub .grp button{min-height:74px;font-size:12px}#hub .grp button::before{width:32px;height:32px}
+#more>button:not(.alt){flex-direction:row;justify-content:flex-start;min-height:48px}#more button::before{width:28px;height:28px}
+@media (max-width:600px),(max-height:500px){.acts,.pad.p1 .acts{grid-template-columns:56px 70px;grid-auto-rows:42px;gap:6px}.pad.p1 .acts button{font-size:11px;padding:2px}#stick{transform:scale(.75);transform-origin:left bottom}}
+#hub>button.gbtn:not(.alt){min-height:46px;flex-direction:row}#more>button:not(.alt){flex-direction:row!important;justify-content:flex-start!important}#home #hcol #morebtn{flex-direction:column;justify-content:center;gap:4px}#morebtn::before{width:40px;height:40px;display:block;line-height:32px;text-align:center}
 </style></body>
 
 </html>
